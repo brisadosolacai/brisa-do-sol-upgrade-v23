@@ -7,7 +7,8 @@
 create extension if not exists pgcrypto with schema extensions;
 
 alter table public.store_settings
-  add column if not exists admin_pin_hash text;
+  add column if not exists admin_pin_hash text,
+  alter column admin_pin set default '';
 
 update public.store_settings
 set admin_pin_hash = extensions.crypt(admin_pin, extensions.gen_salt('bf', 12)),
