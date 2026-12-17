@@ -11,7 +11,7 @@ A fundação aditiva em `supabase/auth_foundation.sql` agora inclui:
 - `brisa_register_my_account`, `brisa_update_my_favorites`, `brisa_create_my_order` e `brisa_customer_mark_my_received` usam a conta associada ao usuário autenticado, sem aceitar telefone arbitrário para escolher a conta.
 - O frontend do cliente passou a solicitar OTP por SMS, confirmar o código, persistir/renovar a sessão Supabase e chamar as novas RPCs autenticadas para conta, pedidos e favoritos.
 - A tela de conta direciona o cadastro e o login em nuvem para o mesmo fluxo de verificação por SMS. Os modos local e offline mantêm o comportamento anterior.
-- Nenhuma RPC antiga foi revogada nesta etapa. O app existente continua usando o fluxo legado até a migração coordenada do frontend e das demais RPCs.
+- Nenhuma RPC antiga foi revogada nesta etapa. O frontend do cliente já usa as novas RPCs quando o backend Supabase está configurado; o painel do lojista e as operações administrativas/financeiras/alertas ainda dependem do fluxo legado.
 
 ## Importante: o novo login exige migração do banco e configuração SMS
 
