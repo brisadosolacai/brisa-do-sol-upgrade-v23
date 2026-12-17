@@ -286,26 +286,10 @@ window.BRISA_STORAGE = (function () {
   // ---- Session bootstrap ----
   async function initSession() {
     const savedPhone = normalizePhone(localStorage.getItem(SESSION_KEY));
-    if (!savedPhone || savedPhone.length < 10) {
-      state.currentAccount = null;
-      state.orders = [];
-      return;
-    }
-
     const mode = getBackendMode();
 
     if (mode === "supabase") {
-      try {
-        if (!readAuthSession()?.access_token) throw new Error("Sessão ausente.");
-        const data = await callCloudRpc("brisa_get_my_account", {});
-        if (data && data.found && data.account) {
-          state.currentAccount = data.account;
-          state.orders = data.orders || [];
-          cacheAccountLocally(data.account, data.orders || []);
-          notify("brisa:auth-changed");
-          return;
-        }
-      } catch {
+      if (!readAuthSession()?.access_token) {
         clearAuthSession();
         localStorage.removeItem(SESSION_KEY);
         state.currentAccount = null;
@@ -313,7 +297,33 @@ window.BRISA_STORAGE = (function () {
         notify("brisa:auth-changed");
         return;
       }
-    } else if (mode === "local-server") {
+      try {
+        const data = await callCloudRpc("brisa_get_my_account", {});
+        if (data && data.found && data.account) {
+          state.currentAccount = data.account;
+          state.orders = data.orders || [];
+          localStorage.setItem(SESSION_KEY, normalizePhone(data.account.phone));
+          cacheAccountLocally(data.account, data.orders || []);
+          notify("brisa:auth-changed");
+          return;
+        }
+      } catch {
+        clearAuthSession();
+      }
+      localStorage.removeItem(SESSION_KEY);
+      state.currentAccount = null;
+      state.orders = [];
+      notify("brisa:auth-changed");
+      return;
+    }
+
+    if (!savedPhone || savedPhone.length < 10) {
+      state.currentAccount = null;
+      state.orders = [];
+      return;
+    }
+
+    if (mode === "local-server") {
       try {
         const res = await fetch(`/api/accounts/${encodeURIComponent(savedPhone)}`, { cache: "no-store" });
         if (res.ok) {
