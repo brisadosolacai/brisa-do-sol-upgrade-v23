@@ -251,6 +251,9 @@ window.BRISA_STORAGE = (function () {
       digits = digits.slice(4);
     } else if (digits.startsWith("55") && (digits.length === 12 || digits.length === 13)) {
       digits = digits.slice(2);
+    } else if (digits.startsWith("0") && (digits.length === 13 || digits.length === 14)) {
+      // Formato de longa distância: 0 + código da operadora (2 dígitos) + DDD + número.
+      digits = digits.slice(3);
     } else if (digits.startsWith("0") && (digits.length === 11 || digits.length === 12)) {
       digits = digits.slice(1);
     }
