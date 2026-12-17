@@ -1,4 +1,4 @@
-name: Validate Brisa app
+name: Validate Brisa app (latest branch)
 
 on:
   pull_request:
