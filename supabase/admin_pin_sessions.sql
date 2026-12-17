@@ -4,6 +4,8 @@
 -- A autenticação do cliente permanece por telefone/WhatsApp, conforme a decisão do projeto.
 -- O PIN do lojista é migrado para hash bcrypt; o valor em texto é apagado.
 
+begin;
+
 create extension if not exists pgcrypto with schema extensions;
 
 alter table public.store_settings
@@ -346,3 +348,5 @@ grant execute on function public.brisa_admin_save_supply_costs(text, jsonb) to a
 -- select proname, pg_get_function_identity_arguments(oid), prosecdef from pg_proc
 -- where pronamespace = 'public'::regnamespace and proname like 'brisa_admin_%';
 -- Não deve existir nenhuma função administrativa que receba p_pin como credencial.
+
+commit;
