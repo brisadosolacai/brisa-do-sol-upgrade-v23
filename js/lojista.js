@@ -162,7 +162,7 @@
   const todayKeyInit = todayLocalKey();
 
   const state = {
-    pin: "",
+    pin: sessionStorage.getItem(SESSION_PIN_KEY) || "",
     adminToken: sessionStorage.getItem(SESSION_TOKEN_KEY) || "",
     unlocked: false,
     tab: "pedidos", // pedidos | relatorios | despesas | clientes
@@ -450,6 +450,7 @@
         const loginData = await loginRes.json();
         if (!loginRes.ok || !loginData.token) throw new Error(loginData.error || "PIN incorreto.");
         state.adminToken = loginData.token;
+        sessionStorage.removeItem(SESSION_PIN_KEY);
         sessionStorage.setItem(SESSION_TOKEN_KEY, state.adminToken);
       }
       if (!state.adminToken) throw new Error("Sessão expirada. Digite o PIN novamente.");
