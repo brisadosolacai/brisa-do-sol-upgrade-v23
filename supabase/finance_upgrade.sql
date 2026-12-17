@@ -67,7 +67,7 @@ create or replace function public.brisa_admin_get_finance(p_pin text)
 returns jsonb
 language plpgsql
 security definer
-set search_path = public
+set search_path = ''
 as $$
 declare
   v_pin text;
@@ -98,7 +98,7 @@ create or replace function public.brisa_admin_save_expense(p_pin text, p_expense
 returns jsonb
 language plpgsql
 security definer
-set search_path = public
+set search_path = ''
 as $$
 declare
   v_pin text;
@@ -156,7 +156,7 @@ create or replace function public.brisa_admin_delete_expense(p_pin text, p_expen
 returns jsonb
 language plpgsql
 security definer
-set search_path = public
+set search_path = ''
 as $$
 declare
   v_pin text;
@@ -176,7 +176,7 @@ create or replace function public.brisa_admin_save_supply_costs(p_pin text, p_co
 returns jsonb
 language plpgsql
 security definer
-set search_path = public
+set search_path = ''
 as $$
 declare
   v_pin text;
