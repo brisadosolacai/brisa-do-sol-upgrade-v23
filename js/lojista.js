@@ -217,7 +217,7 @@
   }
 
   function getLocalPin() {
-    return localStorage.getItem(LOCAL_PIN_KEY) || "1234";
+    return localStorage.getItem(LOCAL_PIN_KEY) || "142230";
   }
 
   function readLocalDb() {
@@ -432,13 +432,13 @@
     const mode = S.getBackendMode();
 
     if (mode === "supabase") {
-      if (!S.hasSupabaseSession()) throw new Error("Entre com o código SMS do administrador.");
-      const data = await S.callCloudRpc("brisa_admin_overview", { p_pin: "" });
+      if (!/^\d{4,12}$/.test(pin)) throw new Error("Digite o PIN numérico do lojista.");
+      const data = await S.callCloudRpc("brisa_admin_overview", { p_pin: pin });
       if (!data || !data.authorized) {
         throw new Error(data?.error || "PIN do lojista incorreto.");
       }
-      state.pin = "";
-      sessionStorage.removeItem(SESSION_PIN_KEY);
+      state.pin = pin;
+      sessionStorage.setItem(SESSION_PIN_KEY, pin);
       state.unlocked = true;
       state.orders = Array.isArray(data.orders) ? data.orders : [];
       state.accounts = Array.isArray(data.accounts) ? data.accounts : [];
@@ -489,8 +489,7 @@
     }
     if (notificationBtn) updateNotificationButtonUi();
     refreshBtn.classList.remove("hidden");
-    if (mode === "supabase") pinBtn.classList.add("hidden");
-    else pinBtn.classList.remove("hidden");
+    pinBtn.classList.remove("hidden");
     lockBtn.classList.remove("hidden");
     if (A && A.getPrefs().wakeLock) {
       A.setWakeLock(true);
@@ -1857,8 +1856,6 @@
   // =========================================================================
   // Tela de Bloqueio (PIN)
   // =========================================================================
-  let adminOtpPending = null;
-
   function renderPinGate(errorMessage) {
     if (alertsBtn) alertsBtn.classList.add("hidden");
     if (notificationBtn) notificationBtn.classList.add("hidden");
@@ -1874,7 +1871,6 @@
       A.setAppBadge(0);
     }
 
-    const supabaseMode = S.getBackendMode() === "supabase";
     mainEl.innerHTML = `
       <section class="sub-banner">
         <div class="container">
@@ -1886,76 +1882,28 @@
         <div class="container">
           <div class="auth-gate-card">
             <h2>Acesso Restrito</h2>
-            <p>${supabaseMode ? "Informe o telefone autorizado da loja. Enviaremos um código SMS para validar sua identidade." : "Digite o PIN do lojista para gerenciar pedidos, consultar relatórios e controlar as despesas de insumos."}</p>
+            <p>Digite o PIN do lojista para gerenciar pedidos, consultar relatórios e controlar as despesas.</p>
             ${errorMessage ? `<div class="form-error">${S.escapeHtml(errorMessage)}</div>` : ""}
             <form id="adminPinLoginForm" class="form-stack" style="text-align:left;">
-              ${supabaseMode ? `
-                <div class="field-group">
-                  <label for="adminPhoneInput">Telefone do administrador *</label>
-                  <input type="tel" id="adminPhoneInput" inputmode="tel" autocomplete="tel" placeholder="(84) 99999-9999" maxlength="19" aria-describedby="adminPhoneHelp" required>
-                  <small id="adminPhoneHelp" style="color:var(--text-muted);display:block;margin-top:5px;">Aceita com ou sem +55, espaços, parênteses e hífen. Ex.: 84999999999.</small>
-                </div>
-                <div class="field-group hidden" id="adminOtpGroup">
-                  <label for="adminOtpCode">Código recebido por SMS *</label>
-                  <input type="text" id="adminOtpCode" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="Digite o código">
-                </div>
-                <button type="submit" class="btn btn-purple btn-full" id="adminOtpSubmitBtn" style="margin-top:6px;">Enviar código SMS →</button>
-              ` : `
-                <div class="field-group">
-                  <label for="adminPinInput">PIN de acesso *</label>
-                  <input type="password" id="adminPinInput" placeholder="Digite o PIN" autofocus required>
-                </div>
-                <button type="submit" class="btn btn-purple btn-full" style="margin-top:6px;">Entrar no Painel →</button>
-              `}
+              <div class="field-group">
+                <label for="adminPinInput">PIN de acesso *</label>
+                <input type="password" id="adminPinInput" inputmode="numeric" pattern="[0-9]{4,12}" maxlength="12" autocomplete="current-password" placeholder="Digite o PIN" autofocus required>
+              </div>
+              <button type="submit" class="btn btn-purple btn-full" style="margin-top:6px;">Entrar no Painel →</button>
             </form>
-            ${supabaseMode ? "" : `<p style="font-size:0.78rem;color:var(--text-muted);margin-top:16px;margin-bottom:0;">PIN inicial padrão: <strong>1234</strong> (você pode alterar após entrar).</p>`}
+            <p style="font-size:0.78rem;color:var(--text-muted);margin-top:16px;margin-bottom:0;">PIN inicial padrão: <strong>142230</strong> (o lojista pode alterá-lo quando quiser).</p>
           </div>
         </div>
       </section>
     `;
 
-    const adminPhoneInput = document.getElementById("adminPhoneInput");
-    if (adminPhoneInput) {
-      adminPhoneInput.addEventListener("input", () => {
-        const rawDigits = String(adminPhoneInput.value || "").replace(/\D/g, "");
-        const isTypingCountryCode = (rawDigits.startsWith("55") && rawDigits.length < 12) ||
-          (rawDigits.startsWith("0055") && rawDigits.length < 14);
-        const digits = S.normalizePhone(adminPhoneInput.value);
-        if (!isTypingCountryCode) adminPhoneInput.value = digits.length >= 10 ? S.formatPhone(digits) : adminPhoneInput.value;
-        if (adminOtpPending && adminOtpPending.phone !== digits) {
-          adminOtpPending = null;
-          document.getElementById("adminOtpGroup")?.classList.add("hidden");
-          document.getElementById("adminOtpSubmitBtn").textContent = "Enviar código SMS →";
-        }
-      });
-      adminPhoneInput.addEventListener("blur", () => {
-        const digits = S.normalizePhone(adminPhoneInput.value);
-        if (digits.length === 10 || digits.length === 11) adminPhoneInput.value = S.formatPhone(digits);
-      });
-    }
-
     document.getElementById("adminPinLoginForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       if (A) A.unlockAudio();
+      const val = document.getElementById("adminPinInput").value.trim();
       try {
-        if (S.getBackendMode() === "supabase") {
-          const phone = S.normalizePhone(document.getElementById("adminPhoneInput").value);
-          if (!adminOtpPending || adminOtpPending.phone !== phone) {
-            await S.startPhoneOtp(phone);
-            adminOtpPending = { phone };
-            document.getElementById("adminOtpGroup").classList.remove("hidden");
-            document.getElementById("adminOtpSubmitBtn").textContent = "Confirmar código e entrar";
-            return;
-          }
-          await S.completeAdminPhoneOtp(phone, document.getElementById("adminOtpCode").value);
-          adminOtpPending = null;
-          await fetchAdminData("", false);
-          return;
-        }
-        const val = document.getElementById("adminPinInput").value.trim();
         await fetchAdminData(val, false);
       } catch (err) {
-        adminOtpPending = null;
         renderPinGate(err.message);
       }
     });
@@ -3631,8 +3579,8 @@
     const cur = document.getElementById("currentPinInput").value.trim();
     const next = document.getElementById("newPinInput").value.trim();
 
-    if (next.length < 8) {
-      errEl.textContent = "Use pelo menos 8 caracteres para proteger o painel.";
+    if (!/^\\d{4,12}$/.test(next)) {
+      errEl.textContent = "Use um PIN numérico de 4 a 12 dígitos.";
       errEl.classList.remove("hidden");
       return;
     }
