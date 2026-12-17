@@ -3,6 +3,25 @@
 -- Não remove contas, pedidos ou dados financeiros.
 begin;
 
+-- O schema legado consulta esta função mesmo no fluxo PIN-only.
+-- Se auth_foundation.sql já foi aplicado, preserva a validação existente.
+-- Em instalações novas, cria um fallback que não autoriza usuários por JWT.
+do $
+begin
+  if to_regprocedure('public.brisa_is_store_admin()') is null then
+    execute $fn$
+      create function public.brisa_is_store_admin()
+      returns boolean
+      language sql
+      stable
+      security definer
+      set search_path = ''
+      as $body$ select false $body$;
+    $fn$;
+  end if;
+end;
+$;
+
 -- PIN inicial novo. Só substitui o antigo padrão 1234; PINs já personalizados são preservados.
 alter table public.store_settings
   alter column admin_pin set default '142230';
