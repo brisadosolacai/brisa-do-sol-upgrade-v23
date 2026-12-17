@@ -487,7 +487,8 @@
       updateAlertsButtonUi();
     }
     refreshBtn.classList.remove("hidden");
-    pinBtn.classList.remove("hidden");
+    if (mode === "supabase") pinBtn.classList.add("hidden");
+    else pinBtn.classList.remove("hidden");
     lockBtn.classList.remove("hidden");
     if (A && A.getPrefs().wakeLock) {
       A.setWakeLock(true);
@@ -3536,6 +3537,7 @@
   lockBtn.addEventListener("click", () => {
     sessionStorage.removeItem(SESSION_PIN_KEY);
     sessionStorage.removeItem(SESSION_TOKEN_KEY);
+    if (S.getBackendMode() === "supabase") S.logout();
     state.adminToken = "";
     state.pin = "";
     state.unlocked = false;
