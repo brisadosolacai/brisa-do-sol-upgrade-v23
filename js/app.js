@@ -2375,17 +2375,43 @@
       btn.addEventListener("click", () => switchAuthTab(btn.dataset.authTab));
     });
 
+    const authOtpState = { register: null, login: null };
+
     document.getElementById("authRegisterForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       const err = document.getElementById("authModalError");
       err.classList.add("hidden");
+      const form = e.currentTarget;
+      const phone = S.normalizePhone(document.getElementById("regPhone").value);
+      const profile = {
+        name: document.getElementById("regName").value,
+        phone,
+        address: document.getElementById("regAddress").value,
+        neighborhood: document.getElementById("regNeighborhood").value
+      };
       try {
-        const res = await S.registerOrUpdateAccount({
-          name: document.getElementById("regName").value,
-          phone: document.getElementById("regPhone").value,
-          address: document.getElementById("regAddress").value,
-          neighborhood: document.getElementById("regNeighborhood").value
-        });
+        if (S.getBackendMode() === "supabase") {
+          const pending = authOtpState.register;
+          if (!pending || pending.phone !== phone) {
+            await S.startPhoneOtp(phone);
+            authOtpState.register = { phone, profile };
+            document.getElementById("regOtpGroup").classList.remove("hidden");
+            document.getElementById("regSubmitBtn").textContent = "Confirmar código e criar conta";
+            err.textContent = "Código enviado por SMS. Confira suas mensagens.";
+            err.classList.remove("hidden");
+            return;
+          }
+          const res = await S.completePhoneOtp(phone, document.getElementById("regOtpCode").value, profile);
+          authOtpState.register = null;
+          form.reset();
+          document.getElementById("regOtpGroup").classList.add("hidden");
+          document.getElementById("regSubmitBtn").textContent = "Enviar código SMS →";
+          closeAuthModal();
+          showToast(`Conta pronta, ${S.firstName(res.account.name)}!`);
+          renderCurrentRoute();
+          return;
+        }
+        const res = await S.registerOrUpdateAccount(profile);
         closeAuthModal();
         showToast(res.isExisting ? `Bem-vindo(a) de volta, ${S.firstName(res.account.name)}!` : `Conta criada para ${S.firstName(res.account.name)}!`);
         renderCurrentRoute();
@@ -2399,8 +2425,31 @@
       e.preventDefault();
       const err = document.getElementById("authModalError");
       err.classList.add("hidden");
+      const form = e.currentTarget;
+      const phone = S.normalizePhone(document.getElementById("loginPhone").value);
       try {
-        const res = await S.loginByPhone(document.getElementById("loginPhone").value);
+        if (S.getBackendMode() === "supabase") {
+          const pending = authOtpState.login;
+          if (!pending || pending.phone !== phone) {
+            await S.startPhoneOtp(phone);
+            authOtpState.login = { phone };
+            document.getElementById("loginOtpGroup").classList.remove("hidden");
+            document.getElementById("loginSubmitBtn").textContent = "Confirmar código e entrar";
+            err.textContent = "Código enviado por SMS. Confira suas mensagens.";
+            err.classList.remove("hidden");
+            return;
+          }
+          const res = await S.completePhoneOtp(phone, document.getElementById("loginOtpCode").value, null);
+          authOtpState.login = null;
+          form.reset();
+          document.getElementById("loginOtpGroup").classList.add("hidden");
+          document.getElementById("loginSubmitBtn").textContent = "Enviar código SMS →";
+          closeAuthModal();
+          showToast(`Olá, ${S.firstName(res.account.name)}! Histórico carregado.`);
+          renderCurrentRoute();
+          return;
+        }
+        const res = await S.loginByPhone(phone);
         closeAuthModal();
         showToast(`Olá, ${S.firstName(res.account.name)}! Histórico carregado.`);
         renderCurrentRoute();
