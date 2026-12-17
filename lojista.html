@@ -65,11 +65,11 @@
       <form id="changePinForm" class="form-stack">
         <div class="field-group">
           <label for="currentPinInput">PIN atual *</label>
-          <input type="password" id="currentPinInput" placeholder="Ex: 1234" required>
+          <input type="password" id="currentPinInput" placeholder="PIN atual" required>
         </div>
         <div class="field-group">
-          <label for="newPinInput">Novo PIN (4 a 12 caracteres) *</label>
-          <input type="password" id="newPinInput" placeholder="Digite o novo PIN" minlength="4" maxlength="12" required>
+          <label for="newPinInput">Novo PIN (4 a 12 dígitos) *</label>
+          <input type="password" id="newPinInput" placeholder="Digite o novo PIN" inputmode="numeric" pattern="[0-9]{4,12}" minlength="4" maxlength="12" required>
         </div>
         <button type="submit" class="btn btn-pink btn-full" style="margin-top:6px;">Salvar Novo PIN</button>
       </form>
