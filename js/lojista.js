@@ -1350,7 +1350,7 @@
           nextAccounts = Array.isArray(data.accounts) ? data.accounts : [];
         }
       } else if (mode === "local-server") {
-        const res = await fetch(`/api/admin/overview?pin=${encodeURIComponent(state.pin)}`, { cache: "no-store" });
+        const res = await fetch("/api/admin/overview", { headers: { Authorization: "Bearer " + state.adminToken }, cache: "no-store" });
         if (res.ok) {
           const data = await res.json();
           nextOrders = Array.isArray(data.orders) ? data.orders : [];
