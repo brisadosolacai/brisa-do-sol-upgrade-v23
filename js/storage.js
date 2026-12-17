@@ -228,7 +228,7 @@ window.BRISA_STORAGE = (function () {
       let nextOrders = null;
 
       if (mode === "supabase") {
-        const data = await callCloudRpc("brisa_get_account", { p_phone: phone });
+        const data = await callCloudRpc("brisa_get_my_account", {});
         if (data && data.found && data.account) {
           nextAccount = data.account;
           nextOrders = Array.isArray(data.orders) ? data.orders : [];
@@ -296,7 +296,8 @@ window.BRISA_STORAGE = (function () {
 
     if (mode === "supabase") {
       try {
-        const data = await callCloudRpc("brisa_get_account", { p_phone: savedPhone });
+        if (!readAuthSession()?.access_token) throw new Error("Sessão ausente.");
+        const data = await callCloudRpc("brisa_get_my_account", {});
         if (data && data.found && data.account) {
           state.currentAccount = data.account;
           state.orders = data.orders || [];
@@ -304,7 +305,14 @@ window.BRISA_STORAGE = (function () {
           notify("brisa:auth-changed");
           return;
         }
-      } catch {}
+      } catch {
+        clearAuthSession();
+        localStorage.removeItem(SESSION_KEY);
+        state.currentAccount = null;
+        state.orders = [];
+        notify("brisa:auth-changed");
+        return;
+      }
     } else if (mode === "local-server") {
       try {
         const res = await fetch(`/api/accounts/${encodeURIComponent(savedPhone)}`, { cache: "no-store" });
@@ -354,8 +362,8 @@ window.BRISA_STORAGE = (function () {
     const mode = getBackendMode();
 
     if (mode === "supabase") {
-      const data = await callCloudRpc("brisa_register_account", {
-        p_phone: cleanPhone,
+      if (!readAuthSession()?.access_token) throw new Error("Confirme primeiro o código SMS enviado ao seu telefone.");
+      const data = await callCloudRpc("brisa_register_my_account", {
         p_name: cleanName,
         p_address: address !== undefined ? String(address || "").trim() : null,
         p_neighborhood: neighborhood !== undefined ? String(neighborhood || "").trim() : null,
@@ -428,9 +436,10 @@ window.BRISA_STORAGE = (function () {
     const mode = getBackendMode();
 
     if (mode === "supabase") {
-      const data = await callCloudRpc("brisa_get_account", { p_phone: cleanPhone });
+      if (!readAuthSession()?.access_token) throw new Error("Entre com o código SMS enviado ao seu telefone.");
+      const data = await callCloudRpc("brisa_get_my_account", {});
       if (!data || !data.found || !data.account) {
-        throw new Error(data?.error || "Nenhuma conta encontrada com este telefone. Use 'Criar Conta'!");
+        throw new Error("Nenhuma conta vinculada a este usuário. Use Criar Conta.");
       }
       state.currentAccount = data.account;
       state.orders = data.orders || [];
@@ -467,6 +476,7 @@ window.BRISA_STORAGE = (function () {
 
   function logout() {
     localStorage.removeItem(SESSION_KEY);
+    if (getBackendMode() === "supabase") clearAuthSession();
     state.currentAccount = null;
     state.orders = [];
     notify("brisa:auth-changed");
@@ -501,8 +511,10 @@ window.BRISA_STORAGE = (function () {
     const mode = getBackendMode();
 
     if (mode === "supabase") {
-      const data = await callCloudRpc("brisa_create_order", {
-        p_phone: cleanPhone,
+      if (!readAuthSession()?.access_token || state.currentAccount?.phone !== cleanPhone) {
+        throw new Error("Entre na sua conta e confirme seu telefone antes de finalizar o pedido.");
+      }
+      const data = await callCloudRpc("brisa_create_my_order", {
         p_customer_name: cleanName,
         p_mode: payload.mode === "retirada" ? "retirada" : "delivery",
         p_address: payload.address || "",
@@ -620,8 +632,7 @@ window.BRISA_STORAGE = (function () {
 
     if (mode === "supabase" && state.currentAccount) {
       try {
-        const res = await callCloudRpc("brisa_customer_mark_received", {
-          p_phone: state.currentAccount.phone,
+        const res = await callCloudRpc("brisa_customer_mark_my_received", {
           p_order_id: orderId
         });
         if (res && res.ok) {
@@ -733,8 +744,7 @@ window.BRISA_STORAGE = (function () {
 
       const mode = getBackendMode();
       if (mode === "supabase") {
-        callCloudRpc("brisa_update_favorites", {
-          p_phone: state.currentAccount.phone,
+        callCloudRpc("brisa_update_my_favorites", {
           p_favorites: next
         }).catch(() => {});
       } else if (mode === "local-server") {
@@ -881,6 +891,9 @@ window.BRISA_STORAGE = (function () {
     formatDateShort,
     getBackendMode,
     callCloudRpc,
+    startPhoneOtp,
+    completePhoneOtp,
+    hasSupabaseSession: () => Boolean(readAuthSession()?.access_token),
     broadcastOrderSync,
     onOrderSyncSignal,
     refreshOrdersSilent,
