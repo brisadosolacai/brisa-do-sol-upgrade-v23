@@ -2409,6 +2409,7 @@
 
     document.getElementById("authRegisterForm").addEventListener("submit", async (e) => {
       e.preventDefault();
+      const form = e.currentTarget;
       const err = document.getElementById("authModalError");
       err.classList.add("hidden");
       const profile = {
@@ -2419,7 +2420,7 @@
       };
       try {
         const res = await S.registerOrUpdateAccount(profile);
-        e.currentTarget.reset();
+        form.reset();
         closeAuthModal();
         showToast(res.isExisting ? `Bem-vindo(a) de volta, ${S.firstName(res.account.name)}!` : `Conta criada para ${S.firstName(res.account.name)}!`);
         renderCurrentRoute();
@@ -2431,11 +2432,12 @@
 
     document.getElementById("authLoginForm").addEventListener("submit", async (e) => {
       e.preventDefault();
+      const form = e.currentTarget;
       const err = document.getElementById("authModalError");
       err.classList.add("hidden");
       try {
         const res = await S.loginByPhone(S.normalizePhone(document.getElementById("loginPhone").value));
-        e.currentTarget.reset();
+        form.reset();
         closeAuthModal();
         showToast(`Olá, ${S.firstName(res.account.name)}! Histórico carregado.`);
         renderCurrentRoute();
