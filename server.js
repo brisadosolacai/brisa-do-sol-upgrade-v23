@@ -341,7 +341,7 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 401, { error: "PIN atual incorreto." });
       }
       const nextPin = String(body.newPin || "").trim();
-      if (!/^\\d{4,12}$/.test(nextPin)) {
+      if (!/^\d{4,12}$/.test(nextPin)) {
         return sendJson(res, 400, { error: "Use um PIN numérico de 4 a 12 dígitos." });
       }
       db.adminPinHash = hashPin(nextPin);
