@@ -325,6 +325,9 @@ begin
 end;
 $$;
 
-grant execute on function public.brisa_admin_get_alert_config(text) to anon, authenticated;
-grant execute on function public.brisa_admin_save_alert_config(text, text, text, text, text) to anon, authenticated;
-grant execute on function public.brisa_admin_test_alert(text, text, integer) to anon, authenticated;
+revoke execute on function public.brisa_admin_get_alert_config(text) from public, anon;
+grant execute on function public.brisa_admin_get_alert_config(text) to authenticated;
+revoke execute on function public.brisa_admin_save_alert_config(text, text, text, text, text) from public, anon;
+grant execute on function public.brisa_admin_save_alert_config(text, text, text, text, text) to authenticated;
+revoke execute on function public.brisa_admin_test_alert(text, text, integer) from public, anon;
+grant execute on function public.brisa_admin_test_alert(text, text, integer) to authenticated;
