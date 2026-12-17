@@ -3531,8 +3531,8 @@
     const cur = document.getElementById("currentPinInput").value.trim();
     const next = document.getElementById("newPinInput").value.trim();
 
-    if (next.length < 4) {
-      errEl.textContent = "O novo PIN deve ter pelo menos 4 caracteres.";
+    if (next.length < 8) {
+      errEl.textContent = "Use pelo menos 8 caracteres para proteger o painel.";
       errEl.classList.remove("hidden");
       return;
     }
