@@ -58,7 +58,7 @@ create or replace function public._brisa_send_push_payload(
 returns jsonb
 language plpgsql
 security definer
-set search_path = public, extensions, net
+set search_path = ''
 as $$
 declare
   v_cfg public.store_settings;
@@ -188,7 +188,7 @@ create or replace function public._brisa_trg_notify_new_order()
 returns trigger
 language plpgsql
 security definer
-set search_path = public, extensions, net
+set search_path = ''
 as $$
 begin
   perform public._brisa_send_push_payload(
@@ -222,7 +222,7 @@ create or replace function public.brisa_admin_get_alert_config(p_pin text)
 returns jsonb
 language plpgsql
 security definer
-set search_path = public
+set search_path = ''
 as $$
 declare
   v_cfg public.store_settings;
@@ -256,7 +256,7 @@ create or replace function public.brisa_admin_save_alert_config(
 returns jsonb
 language plpgsql
 security definer
-set search_path = public
+set search_path = ''
 as $$
 declare
   v_cfg public.store_settings;
@@ -288,7 +288,7 @@ create or replace function public.brisa_admin_test_alert(
 returns jsonb
 language plpgsql
 security definer
-set search_path = public, extensions, net
+set search_path = ''
 as $$
 declare
   v_cfg public.store_settings;
