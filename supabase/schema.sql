@@ -13,12 +13,12 @@ create sequence if not exists public.brisa_order_seq start with 1001 increment b
 -- 1. Configurações da loja (PIN do lojista)
 create table if not exists public.store_settings (
   id integer primary key default 1 check (id = 1),
-  admin_pin text not null default '1234',
+  admin_pin text not null default '142230',
   updated_at timestamptz not null default now()
 );
 
 insert into public.store_settings (id, admin_pin)
-values (1, '1234')
+values (1, '142230')
 on conflict (id) do nothing;
 
 -- 2. Contas dos clientes (identificadas pelo telefone)
@@ -372,7 +372,7 @@ declare
 begin
   select admin_pin into v_pin from public.store_settings where id = 1;
   if (auth.uid() is not null and not public.brisa_is_store_admin())
-     or (auth.uid() is null and coalesce(p_pin, '') <> coalesce(v_pin, '1234')) then
+     or (auth.uid() is null and coalesce(p_pin, '') <> coalesce(v_pin, '142230')) then
     return jsonb_build_object('authorized', false, 'error', 'PIN do lojista incorreto.');
   end if;
 
@@ -411,7 +411,7 @@ declare
 begin
   select admin_pin into v_pin from public.store_settings where id = 1;
   if (auth.uid() is not null and not public.brisa_is_store_admin())
-     or (auth.uid() is null and coalesce(p_pin, '') <> coalesce(v_pin, '1234')) then
+     or (auth.uid() is null and coalesce(p_pin, '') <> coalesce(v_pin, '142230')) then
     return jsonb_build_object('ok', false, 'error', 'PIN do lojista incorreto.');
   end if;
 
@@ -447,7 +447,7 @@ declare
 begin
   select admin_pin into v_pin from public.store_settings where id = 1;
   if (auth.uid() is not null and not public.brisa_is_store_admin())
-     or (auth.uid() is null and coalesce(p_pin, '') <> coalesce(v_pin, '1234')) then
+     or (auth.uid() is null and coalesce(p_pin, '') <> coalesce(v_pin, '142230')) then
     return jsonb_build_object('ok', false, 'error', 'PIN do lojista incorreto.');
   end if;
 
@@ -470,11 +470,11 @@ declare
   v_next text := btrim(coalesce(p_new_pin, ''));
 begin
   select admin_pin into v_pin from public.store_settings where id = 1;
-  if coalesce(p_current_pin, '') <> coalesce(v_pin, '1234') then
+  if coalesce(p_current_pin, '') <> coalesce(v_pin, '142230') then
     return jsonb_build_object('ok', false, 'error', 'PIN atual incorreto.');
   end if;
-  if char_length(v_next) < 8 or char_length(v_next) > 64 then
-    return jsonb_build_object('ok', false, 'error', 'Use entre 8 e 64 caracteres para o novo PIN.');
+  if v_next !~ '^[0-9]{6,12}$' then
+    return jsonb_build_object('ok', false, 'error', 'Use um PIN numérico de 6 a 12 dígitos.');
   end if;
 
   update public.store_settings
@@ -501,6 +501,7 @@ grant execute on function public.brisa_admin_delete_order(text, text) to authent
 revoke execute on function public.brisa_admin_change_pin(text, text) from public, anon, authenticated;
 
 -- ============================================================================
+
 -- Módulo Financeiro: Despesas de Insumos & Custos da Ficha Técnica
 -- ============================================================================
 create table if not exists public.supply_expenses (
@@ -571,7 +572,7 @@ declare
 begin
   select admin_pin into v_pin from public.store_settings where id = 1;
   if (auth.uid() is not null and not public.brisa_is_store_admin())
-     or (auth.uid() is null and coalesce(p_pin, '') <> coalesce(v_pin, '1234')) then
+     or (auth.uid() is null and coalesce(p_pin, '') <> coalesce(v_pin, '142230')) then
     return jsonb_build_object('authorized', false, 'error', 'PIN do lojista incorreto.');
   end if;
 
@@ -602,7 +603,7 @@ declare
 begin
   select admin_pin into v_pin from public.store_settings where id = 1;
   if (auth.uid() is not null and not public.brisa_is_store_admin())
-     or (auth.uid() is null and coalesce(p_pin, '') <> coalesce(v_pin, '1234')) then
+     or (auth.uid() is null and coalesce(p_pin, '') <> coalesce(v_pin, '142230')) then
     return jsonb_build_object('ok', false, 'error', 'PIN do lojista incorreto.');
   end if;
 
@@ -658,7 +659,7 @@ declare
 begin
   select admin_pin into v_pin from public.store_settings where id = 1;
   if (auth.uid() is not null and not public.brisa_is_store_admin())
-     or (auth.uid() is null and coalesce(p_pin, '') <> coalesce(v_pin, '1234')) then
+     or (auth.uid() is null and coalesce(p_pin, '') <> coalesce(v_pin, '142230')) then
     return jsonb_build_object('ok', false, 'error', 'PIN do lojista incorreto.');
   end if;
 
@@ -678,7 +679,7 @@ declare
 begin
   select admin_pin into v_pin from public.store_settings where id = 1;
   if (auth.uid() is not null and not public.brisa_is_store_admin())
-     or (auth.uid() is null and coalesce(p_pin, '') <> coalesce(v_pin, '1234')) then
+     or (auth.uid() is null and coalesce(p_pin, '') <> coalesce(v_pin, '142230')) then
     return jsonb_build_object('ok', false, 'error', 'PIN do lojista incorreto.');
   end if;
 
@@ -700,6 +701,7 @@ revoke execute on function public.brisa_admin_delete_expense(text, text) from pu
 grant execute on function public.brisa_admin_delete_expense(text, text) to authenticated;
 revoke execute on function public.brisa_admin_save_supply_costs(text, jsonb) from public, anon;
 grant execute on function public.brisa_admin_save_supply_costs(text, jsonb) to authenticated;
+
 
 -- ============================================================================
 -- Brisa do Sol Açaí — Alertas Instantâneos no Celular (Telegram Bot + ntfy)
@@ -920,8 +922,9 @@ create trigger trg_brisa_order_push_alert
   for each row
   execute function public._brisa_trg_notify_new_order();
 
+
 -- 7. RPC 14 (Lojista): Ler configuração de alertas (validado por PIN)
-create or replace function public.brisa_admin_get_alert_config(p_pin text)
+create or replace function public.brisa_admin_get_alert_config(p_token text)
 returns jsonb
 language plpgsql
 security definer
@@ -931,9 +934,8 @@ declare
   v_cfg public.store_settings;
 begin
   select * into v_cfg from public.store_settings where id = 1;
-  if (auth.uid() is not null and not public.brisa_is_store_admin())
-     or (auth.uid() is null and coalesce(p_pin, '') <> coalesce(v_cfg.admin_pin, '1234')) then
-    return jsonb_build_object('authorized', false, 'error', 'PIN do lojista incorreto.');
+  if not public._brisa_admin_session_valid(p_token) then
+    return jsonb_build_object('authorized', false, 'error', 'Sessão do lojista expirada.');
   end if;
 
   return jsonb_build_object(
@@ -951,7 +953,7 @@ $$;
 
 -- 8. RPC 15 (Lojista): Salvar configuração de Telegram / ntfy (validado por PIN)
 create or replace function public.brisa_admin_save_alert_config(
-  p_pin text,
+  p_token text,
   p_telegram_token text default null,
   p_telegram_chat_id text default null,
   p_ntfy_topic text default null,
@@ -966,9 +968,8 @@ declare
   v_cfg public.store_settings;
 begin
   select * into v_cfg from public.store_settings where id = 1;
-  if (auth.uid() is not null and not public.brisa_is_store_admin())
-     or (auth.uid() is null and coalesce(p_pin, '') <> coalesce(v_cfg.admin_pin, '1234')) then
-    return jsonb_build_object('ok', false, 'error', 'PIN do lojista incorreto.');
+  if not public._brisa_admin_session_valid(p_token) then
+    return jsonb_build_object('ok', false, 'error', 'Sessão do lojista expirada.');
   end if;
 
   update public.store_settings
@@ -980,13 +981,13 @@ begin
     updated_at         = now()
   where id = 1;
 
-  return public.brisa_admin_get_alert_config(p_pin) || jsonb_build_object('ok', true);
+  return public.brisa_admin_get_alert_config(p_token) || jsonb_build_object('ok', true);
 end;
 $$;
 
 -- 9. RPC 16 (Lojista): Enviar alerta de teste direto do servidor (suporta atraso p/ testar tela bloqueada!)
 create or replace function public.brisa_admin_test_alert(
-  p_pin text,
+  p_token text,
   p_channel text default 'telegram',
   p_delay_sec integer default 0
 )
@@ -1001,9 +1002,8 @@ declare
   v_res jsonb;
 begin
   select * into v_cfg from public.store_settings where id = 1;
-  if (auth.uid() is not null and not public.brisa_is_store_admin())
-     or (auth.uid() is null and coalesce(p_pin, '') <> coalesce(v_cfg.admin_pin, '1234')) then
-    return jsonb_build_object('ok', false, 'error', 'PIN do lojista incorreto.');
+  if not public._brisa_admin_session_valid(p_token) then
+    return jsonb_build_object('ok', false, 'error', 'Sessão do lojista expirada.');
   end if;
 
   if v_delay > 0 then
@@ -1028,9 +1028,9 @@ begin
 end;
 $$;
 
-revoke execute on function public.brisa_admin_get_alert_config(text) from public, anon;
-grant execute on function public.brisa_admin_get_alert_config(text) to authenticated;
-revoke execute on function public.brisa_admin_save_alert_config(text, text, text, text, text) from public, anon;
-grant execute on function public.brisa_admin_save_alert_config(text, text, text, text, text) to authenticated;
-revoke execute on function public.brisa_admin_test_alert(text, text, integer) from public, anon;
-grant execute on function public.brisa_admin_test_alert(text, text, integer) to authenticated;
+revoke execute on function public.brisa_admin_get_alert_config(text) from public;
+grant execute on function public.brisa_admin_get_alert_config(text) to anon, authenticated;
+revoke execute on function public.brisa_admin_save_alert_config(text, text, text, text, text) from public;
+grant execute on function public.brisa_admin_save_alert_config(text, text, text, text, text) to anon, authenticated;
+revoke execute on function public.brisa_admin_test_alert(text, text, integer) from public;
+grant execute on function public.brisa_admin_test_alert(text, text, integer) to anon, authenticated;
