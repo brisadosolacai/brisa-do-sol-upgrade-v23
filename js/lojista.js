@@ -1902,7 +1902,7 @@
             <form id="adminPinLoginForm" class="form-stack" style="text-align:left;">
               <div class="field-group">
                 <label for="adminPinInput">PIN de acesso *</label>
-                <input type="password" id="adminPinInput" inputmode="numeric" pattern="[0-9]{4,12}" maxlength="12" autocomplete="current-password" placeholder="Digite o PIN" autofocus required>
+                <input type="password" id="adminPinInput" inputmode="numeric" pattern="[0-9]{6,12}" minlength="6" maxlength="12" autocomplete="current-password" placeholder="Digite o PIN" autofocus required>
               </div>
               <button type="submit" class="btn btn-purple btn-full" style="margin-top:6px;">Entrar no Painel →</button>
             </form>
