@@ -3584,7 +3584,7 @@
     const cur = document.getElementById("currentPinInput").value.trim();
     const next = document.getElementById("newPinInput").value.trim();
 
-    if (!/^\\d{4,12}$/.test(next)) {
+    if (!/^\d{4,12}$/.test(next)) {
       errEl.textContent = "Use um PIN numérico de 4 a 12 dígitos.";
       errEl.classList.remove("hidden");
       return;
