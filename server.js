@@ -135,6 +135,10 @@ function parseBody(req) {
 }
 
 const server = http.createServer(async (req, res) => {
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+  res.setHeader("X-Frame-Options", "DENY");
+  res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
   const parsedUrl = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
   const pathname = parsedUrl.pathname;
 
@@ -337,8 +341,8 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 401, { error: "PIN atual incorreto." });
       }
       const nextPin = String(body.newPin || "").trim();
-      if (nextPin.length < 4 || nextPin.length > 12) {
-        return sendJson(res, 400, { error: "O novo PIN deve ter entre 4 e 12 caracteres." });
+      if (nextPin.length < 8 || nextPin.length > 64) {
+        return sendJson(res, 400, { error: "Use uma senha/PIN com pelo menos 8 caracteres (até 64)." });
       }
       db.adminPinHash = hashPin(nextPin);
       delete db.adminPin;
@@ -427,8 +431,8 @@ const server = http.createServer(async (req, res) => {
   }
 
   // Arquivos estáticos
-  let filePath = path.join(ROOT, pathname === "/" ? "index.html" : pathname);
-  if (!filePath.startsWith(ROOT)) {
+  let filePath = path.resolve(ROOT, "." + (pathname === "/" ? "/index.html" : pathname));
+  if (filePath !== ROOT && !filePath.startsWith(ROOT + path.sep)) {
     res.writeHead(403);
     res.end("Forbidden");
     return;
