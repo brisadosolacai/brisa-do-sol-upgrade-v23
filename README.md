@@ -83,3 +83,9 @@ A conexão pública com o Supabase fica configurada em **`js/cloud-config.js`**.
 ### Atenção antes de publicar
 
 O painel em modo Supabase ainda usa PIN compartilhado em RPCs públicas e precisa migrar para autenticação administrativa com identidade e papel verificados no servidor. O fluxo de clientes no Supabase ainda identifica contas pelo telefone, sem comprovação de posse; não considere isso autenticação segura para histórico/endereço. Antes de usar com dados reais, implemente Supabase Auth por OTP, vincule contas a `auth.uid()`, aplique RLS por usuário e migre o painel para papel administrativo. No modo local, o PIN inicial continua sendo `1234` até ser alterado pelo lojista. A chave `anon`/publishable do Supabase é própria para uso no cliente, mas a segurança depende das políticas RLS; nunca coloque `service_role` no frontend.
+
+## Notificações de novos pedidos no celular
+
+O painel possui um botão **Ativar notificações** para solicitar a permissão nativa do navegador e exibir alertas quando detectar novos pedidos. Para alertas com o painel fechado, consulte também a configuração do ntfy.
+
+Guia completo: [`docs/NOTIFICACOES_PEDIDOS.md`](docs/NOTIFICACOES_PEDIDOS.md).
