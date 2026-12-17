@@ -1658,7 +1658,7 @@
       if (S.getBackendMode() === "supabase") {
         const checkoutPhone = S.normalizePhone(document.getElementById("coPhone").value);
         const account = S.getCurrentAccount();
-        if (!account || !S.hasSupabaseSession() || account.phone !== checkoutPhone) {
+        if (!account || account.phone !== checkoutPhone) {
           if (account && account.phone !== checkoutPhone) {
             document.getElementById("loginPhone").value = document.getElementById("coPhone").value;
             openAuthModal("login");
@@ -1669,7 +1669,7 @@
             document.getElementById("regNeighborhood").value = document.getElementById("coNeighborhood").value;
             openAuthModal("register");
           }
-          errBox.textContent = "Entre na sua conta com o WhatsApp cadastrado para vincular este pedido.";
+          errBox.textContent = "Entre ou cadastre sua conta com nome e WhatsApp para continuar.";
           errBox.classList.remove("hidden");
           return;
         }
@@ -2411,7 +2411,6 @@
       e.preventDefault();
       const err = document.getElementById("authModalError");
       err.classList.add("hidden");
-      const form = e.currentTarget;
       const profile = {
         name: document.getElementById("regName").value,
         phone: S.normalizePhone(document.getElementById("regPhone").value),
@@ -2420,7 +2419,7 @@
       };
       try {
         const res = await S.registerOrUpdateAccount(profile);
-        form.reset();
+        e.currentTarget.reset();
         closeAuthModal();
         showToast(res.isExisting ? `Bem-vindo(a) de volta, ${S.firstName(res.account.name)}!` : `Conta criada para ${S.firstName(res.account.name)}!`);
         renderCurrentRoute();
@@ -2434,11 +2433,9 @@
       e.preventDefault();
       const err = document.getElementById("authModalError");
       err.classList.add("hidden");
-      const form = e.currentTarget;
-      const phone = S.normalizePhone(document.getElementById("loginPhone").value);
       try {
-        const res = await S.loginByPhone(phone);
-        form.reset();
+        const res = await S.loginByPhone(S.normalizePhone(document.getElementById("loginPhone").value));
+        e.currentTarget.reset();
         closeAuthModal();
         showToast(`Olá, ${S.firstName(res.account.name)}! Histórico carregado.`);
         renderCurrentRoute();
