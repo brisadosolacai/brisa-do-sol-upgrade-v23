@@ -441,16 +441,29 @@
       state.accounts = Array.isArray(data.accounts) ? data.accounts : [];
       sessionStorage.setItem(SESSION_PIN_KEY, pin);
     } else if (mode === "local-server") {
-      const res = await fetch(`/api/admin/overview?pin=${encodeURIComponent(pin)}`, { cache: "no-store" });
+      if (pin) {
+        const loginRes = await fetch("/api/admin/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ pin })
+        });
+        const loginData = await loginRes.json();
+        if (!loginRes.ok || !loginData.token) throw new Error(loginData.error || "PIN incorreto.");
+        state.adminToken = loginData.token;
+        sessionStorage.setItem(SESSION_TOKEN_KEY, state.adminToken);
+      }
+      if (!state.adminToken) throw new Error("Sessão expirada. Digite o PIN novamente.");
+      const res = await fetch("/api/admin/overview", { headers: { Authorization: "Bearer " + state.adminToken }, cache: "no-store" });
       const data = await res.json();
       if (!res.ok) {
-        throw new Error(data.error || "PIN incorreto.");
+        state.adminToken = "";
+        sessionStorage.removeItem(SESSION_TOKEN_KEY);
+        throw new Error(data.error || "Sessão expirada.");
       }
-      state.pin = pin;
+      state.pin = pin || "";
       state.unlocked = true;
       state.orders = Array.isArray(data.orders) ? data.orders : [];
       state.accounts = Array.isArray(data.accounts) ? data.accounts : [];
-      sessionStorage.setItem(SESSION_PIN_KEY, pin);
     } else {
       if (pin !== getLocalPin()) {
         throw new Error("PIN do lojista incorreto.");
