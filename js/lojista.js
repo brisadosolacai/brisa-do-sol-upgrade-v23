@@ -15,6 +15,7 @@
   const CLOUD_ALERTS_FLAG = "brisa_admin_cloud_alerts_v1";
   const LOCAL_PIN_KEY = "brisa_admin_local_pin_v1";
   const SESSION_PIN_KEY = "brisa_admin_session_pin_v1";
+  const SESSION_TOKEN_KEY = "brisa_admin_session_token_v1";
 
   const mainEl = document.getElementById("adminMain");
   const syncBadge = document.getElementById("adminSyncBadge");
@@ -161,7 +162,8 @@
   const todayKeyInit = todayLocalKey();
 
   const state = {
-    pin: sessionStorage.getItem(SESSION_PIN_KEY) || "",
+    pin: "",
+    adminToken: sessionStorage.getItem(SESSION_TOKEN_KEY) || "",
     unlocked: false,
     tab: "pedidos", // pedidos | relatorios | despesas | clientes
     statusFilter: "todos",
@@ -294,7 +296,7 @@
     // 2. Servidor local Node (data/db.json) quando disponível
     if (window.__BRISA_API__) {
       try {
-        const res = await fetch(`/api/admin/finance?pin=${encodeURIComponent(pin)}`);
+        const res = await fetch("/api/admin/finance", { headers: { Authorization: "Bearer " + state.adminToken }, cache: "no-store" });
         if (res.ok) {
           const data = await res.json();
           state.expenses = sortExpenses(data.expenses || []);
@@ -348,8 +350,8 @@
       try {
         await fetch("/api/admin/expenses", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ pin: state.pin, expense: record })
+          headers: { "Content-Type": "application/json", Authorization: "Bearer " + state.adminToken },
+          body: JSON.stringify({ expense: record })
         });
       } catch {}
     }
@@ -367,8 +369,8 @@
     }
     if (window.__BRISA_API__) {
       try {
-        await fetch(`/api/admin/expenses/${encodeURIComponent(expId)}?pin=${encodeURIComponent(state.pin)}`, {
-          method: "DELETE"
+        await fetch("/api/admin/expenses/" + encodeURIComponent(expId), {
+          method: "DELETE", headers: { Authorization: "Bearer " + state.adminToken }
         });
       } catch {}
     }
@@ -387,8 +389,8 @@
       try {
         await fetch("/api/admin/supply-costs", {
           method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ pin: state.pin, supplyCosts: state.supplyCosts })
+          headers: { "Content-Type": "application/json", Authorization: "Bearer " + state.adminToken },
+          body: JSON.stringify({ supplyCosts: state.supplyCosts })
         });
       } catch {}
     }
@@ -524,7 +526,7 @@
     } else if (mode === "local-server") {
       const res = await fetch(`/api/orders/${encodeURIComponent(orderId)}`, {
         method: "PATCH",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + state.adminToken },
         body: JSON.stringify({ status: newStatus })
       });
       if (!res.ok) {
@@ -570,7 +572,7 @@
         return;
       }
     } else if (mode === "local-server") {
-      const res = await fetch(`/api/orders/${encodeURIComponent(orderId)}`, { method: "DELETE" });
+      const res = await fetch(`/api/orders/${encodeURIComponent(orderId)}`, { method: "DELETE", headers: { Authorization: "Bearer " + state.adminToken } });
       if (!res.ok) {
         showToast("Erro ao excluir pedido.");
         return;
@@ -3490,6 +3492,8 @@
 
   lockBtn.addEventListener("click", () => {
     sessionStorage.removeItem(SESSION_PIN_KEY);
+    sessionStorage.removeItem(SESSION_TOKEN_KEY);
+    state.adminToken = "";
     state.pin = "";
     state.unlocked = false;
     renderPinGate();
@@ -3539,7 +3543,7 @@
     } else if (mode === "local-server") {
       const res = await fetch("/api/admin/pin", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + state.adminToken },
         body: JSON.stringify({ currentPin: cur, newPin: next })
       });
       const data = await res.json();
@@ -3613,9 +3617,9 @@
 
   // Boot
   updateSyncBadge();
-  if (state.pin) {
+  if (state.adminToken && S.getBackendMode() === "local-server") {
+    fetchAdminData("", true).catch(() => { sessionStorage.removeItem(SESSION_TOKEN_KEY); state.adminToken = ""; renderPinGate(); });
+  } else if (state.pin) {
     fetchAdminData(state.pin, true).catch(() => renderPinGate());
-  } else {
-    renderPinGate();
-  }
+  } else { renderPinGate(); }
 })();
