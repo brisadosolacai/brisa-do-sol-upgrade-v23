@@ -103,7 +103,12 @@ window.BRISA_STORAGE = (function () {
     let data = {};
     try { data = raw ? JSON.parse(raw) : {}; } catch {}
     if (!res.ok) {
-      throw new Error(data.msg || data.message || data.error_description || data.error || "Falha na autenticação por SMS.");
+      const providerMessage = [data.msg, data.message, data.error_description, data.error]
+        .filter(Boolean).join(" ");
+      if (/unsupported phone provider|phone provider.*not.*enabled|sms.*provider.*not.*configured/i.test(providerMessage)) {
+        throw new Error("O envio de SMS está desativado ou sem provedor configurado no Supabase. O telefone pode estar correto: habilite um provedor de SMS em Authentication > Providers > Phone e configure o serviço de SMS para liberar o acesso.");
+      }
+      throw new Error(providerMessage || "Falha na autenticação por SMS.");
     }
     return data;
   }
@@ -238,16 +243,25 @@ window.BRISA_STORAGE = (function () {
       .replace(/\x27/g, "&#39;");
   }
 
+  // Aceita telefone nacional, com +55/55, com espaços, parênteses, hífen
+  // e prefixo de discagem nacional 0. A API sempre recebe +55 + DDD + número.
   function normalizePhone(raw) {
-    return String(raw || "").replace(/\D/g, "").slice(0, 11);
+    let digits = String(raw || "").replace(/\D/g, "");
+    if (digits.startsWith("0055") && (digits.length === 14 || digits.length === 15)) {
+      digits = digits.slice(4);
+    } else if (digits.startsWith("55") && (digits.length === 12 || digits.length === 13)) {
+      digits = digits.slice(2);
+    } else if (digits.startsWith("0") && (digits.length === 11 || digits.length === 12)) {
+      digits = digits.slice(1);
+    }
+    return digits;
   }
 
   function formatPhone(raw) {
     const d = normalizePhone(raw);
     if (d.length === 11) return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`;
     if (d.length === 10) return `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`;
-    if (d.length > 6) return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`;
-    if (d.length > 2) return `(${d.slice(0, 2)}) ${d.slice(2)}`;
+    if (d.length > 2) return `(${d.slice(0, 2)}) ${d.slice(2, 7)}${d.length > 7 ? "-" + d.slice(7) : ""}`;
     return d;
   }
 
