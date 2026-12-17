@@ -197,13 +197,15 @@ window.BRISA_STORAGE = (function () {
     return { authorized: true };
   }
 
-  async function callCloudRpc(fnName, params = {}) {
+  async function callCloudRpc(fnName, params = {}, publicOnly = false) {
     const cfg = getCloudConfig();
     if (!cfg) throw new Error("Nuvem Supabase não configurada.");
     const headers = { "Content-Type": "application/json", apikey: cfg.key };
-    const accessToken = await getValidAccessToken();
-    if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
-    else if (cfg.key.startsWith("eyJ")) headers.Authorization = `Bearer ${cfg.key}`;
+    if (!publicOnly) {
+      const accessToken = await getValidAccessToken();
+      if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
+      else if (cfg.key.startsWith("eyJ")) headers.Authorization = `Bearer ${cfg.key}`;
+    }
 
     const res = await fetch(`${cfg.url}/rest/v1/rpc/${encodeURIComponent(fnName)}`, {
       method: "POST", cache: "no-store", headers, body: JSON.stringify(params)
@@ -596,7 +598,6 @@ window.BRISA_STORAGE = (function () {
 
   function logout() {
     localStorage.removeItem(SESSION_KEY);
-    if (getBackendMode() === "supabase") clearAuthSession();
     state.currentAccount = null;
     state.orders = [];
     notify("brisa:auth-changed");
