@@ -1655,6 +1655,26 @@
       const errBox = document.getElementById("cartFormError");
       errBox.classList.add("hidden");
 
+      if (S.getBackendMode() === "supabase") {
+        const checkoutPhone = S.normalizePhone(document.getElementById("coPhone").value);
+        const account = S.getCurrentAccount();
+        if (!account || !S.hasSupabaseSession() || account.phone !== checkoutPhone) {
+          if (account && account.phone !== checkoutPhone) {
+            document.getElementById("loginPhone").value = document.getElementById("coPhone").value;
+            openAuthModal("login");
+          } else {
+            document.getElementById("regName").value = document.getElementById("coName").value;
+            document.getElementById("regPhone").value = document.getElementById("coPhone").value;
+            document.getElementById("regAddress").value = document.getElementById("coAddress").value;
+            document.getElementById("regNeighborhood").value = document.getElementById("coNeighborhood").value;
+            openAuthModal("register");
+          }
+          errBox.textContent = "Confirme seu telefone por SMS para vincular este pedido à sua conta.";
+          errBox.classList.remove("hidden");
+          return;
+        }
+      }
+
       try {
         const order = await S.createOrder({
           customerName: document.getElementById("coName").value,
