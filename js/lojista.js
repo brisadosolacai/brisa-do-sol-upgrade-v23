@@ -286,7 +286,7 @@
     // 1. Nuvem Supabase (quando ativada após rodar finance_upgrade.sql)
     if (mode === "supabase" && isCloudFinanceEnabled()) {
       try {
-        const res = await S.callCloudRpc("brisa_admin_get_finance", { p_pin: pin });
+        const res = await S.callCloudRpc("brisa_admin_get_finance", { p_token: state.adminToken });
         if (res && res.authorized) {
           state.expenses = sortExpenses(res.expenses || []);
           state.supplyCosts = res.supplyCosts || {};
@@ -348,7 +348,7 @@
 
     if (isCloudFinanceEnabled()) {
       try {
-        await S.callCloudRpc("brisa_admin_save_expense", { p_pin: state.pin, p_expense: record });
+        await S.callCloudRpc("brisa_admin_save_expense", { p_token: state.adminToken, p_expense: record });
         state.financeSource = "supabase";
       } catch {}
     }
@@ -370,7 +370,7 @@
 
     if (isCloudFinanceEnabled()) {
       try {
-        await S.callCloudRpc("brisa_admin_delete_expense", { p_pin: state.pin, p_expense_id: expId });
+        await S.callCloudRpc("brisa_admin_delete_expense", { p_token: state.adminToken, p_expense_id: expId });
       } catch {}
     }
     if (window.__BRISA_API__) {
@@ -388,7 +388,7 @@
 
     if (isCloudFinanceEnabled()) {
       try {
-        await S.callCloudRpc("brisa_admin_save_supply_costs", { p_pin: state.pin, p_costs: state.supplyCosts });
+        await S.callCloudRpc("brisa_admin_save_supply_costs", { p_token: state.adminToken, p_costs: state.supplyCosts });
       } catch {}
     }
     if (window.__BRISA_API__) {
@@ -404,7 +404,7 @@
 
   async function activateCloudFinanceSync() {
     try {
-      const check = await S.callCloudRpc("brisa_admin_get_finance", { p_pin: state.pin });
+      const check = await S.callCloudRpc("brisa_admin_get_finance", { p_token: state.adminToken });
       if (!check || !check.authorized) {
         showToast(check?.error || "PIN não autorizado na nuvem.");
         return;
@@ -414,7 +414,7 @@
       const cloudIds = new Set((check.expenses || []).map((e) => e.id));
       for (const localExp of state.expenses) {
         if (!cloudIds.has(localExp.id)) {
-          await S.callCloudRpc("brisa_admin_save_expense", { p_pin: state.pin, p_expense: localExp });
+          await S.callCloudRpc("brisa_admin_save_expense", { p_token: state.adminToken, p_expense: localExp });
         }
       }
       const mergedCosts = { ...(check.supplyCosts || {}), ...(state.supplyCosts || {}) };
@@ -437,13 +437,23 @@
     const mode = S.getBackendMode();
 
     if (mode === "supabase") {
-      if (!/^\d{4,12}$/.test(pin)) throw new Error("Digite o PIN numérico do lojista.");
-      const data = await S.callCloudRpc("brisa_admin_overview", { p_pin: pin });
-      if (!data || !data.authorized) {
-        throw new Error(data?.error || "PIN do lojista incorreto.");
+      if (!state.adminToken && /^\d{6,12}$/.test(pin)) {
+        const login = await S.callCloudRpc("brisa_admin_login", { p_pin: pin });
+        if (!login || !login.authorized || !login.token) {
+          throw new Error(login?.error || "PIN do lojista incorreto.");
+        }
+        state.adminToken = login.token;
+        sessionStorage.setItem(SESSION_TOKEN_KEY, state.adminToken);
       }
-      state.pin = pin;
-      sessionStorage.setItem(SESSION_PIN_KEY, pin);
+      if (!state.adminToken) throw new Error("Digite o PIN do lojista para iniciar uma sessão.");
+      const data = await S.callCloudRpc("brisa_admin_overview", { p_token: state.adminToken });
+      if (!data || !data.authorized) {
+        state.adminToken = "";
+        sessionStorage.removeItem(SESSION_TOKEN_KEY);
+        throw new Error(data?.error || "Sessão expirada. Digite o PIN novamente.");
+      }
+      state.pin = "";
+      sessionStorage.removeItem(SESSION_PIN_KEY);
       state.unlocked = true;
       state.orders = Array.isArray(data.orders) ? data.orders : [];
       state.accounts = Array.isArray(data.accounts) ? data.accounts : [];
@@ -521,7 +531,7 @@
     if (mode === "supabase") {
       try {
         const res = await S.callCloudRpc("brisa_admin_update_order_status", {
-          p_pin: state.pin,
+          p_token: state.adminToken,
           p_order_id: orderId,
           p_status: newStatus
         });
@@ -582,7 +592,7 @@
     if (mode === "supabase") {
       try {
         const res = await S.callCloudRpc("brisa_admin_delete_order", {
-          p_pin: state.pin,
+          p_token: state.adminToken,
           p_order_id: orderId
         });
         if (!res || !res.ok) {
@@ -978,7 +988,7 @@
     if (S.getBackendMode() !== "supabase") return;
     if (localStorage.getItem(CLOUD_ALERTS_FLAG) !== "1") return;
     try {
-      const res = await S.callCloudRpc("brisa_admin_get_alert_config", { p_pin: state.pin });
+      const res = await S.callCloudRpc("brisa_admin_get_alert_config", { p_token: state.adminToken });
       if (res && res.authorized) {
         cloudAlertConfig = {
           loaded: true,
@@ -1196,7 +1206,7 @@
       if (statusEl) statusEl.textContent = "⏳ Salvando configuração segura no Supabase...";
       try {
         const res = await S.callCloudRpc("brisa_admin_save_alert_config", {
-          p_pin: state.pin,
+          p_token: state.adminToken,
           p_telegram_token: tokenVal || null,
           p_telegram_chat_id: chatIdVal,
           p_ntfy_topic: topic || "",
@@ -1237,7 +1247,7 @@
       }
       try {
         const res = await S.callCloudRpc("brisa_admin_test_alert", {
-          p_pin: state.pin,
+          p_token: state.adminToken,
           p_channel: "telegram",
           p_delay_sec: delaySec
         });
@@ -1376,7 +1386,7 @@
 
     try {
       if (mode === "supabase") {
-        const data = await S.callCloudRpc("brisa_admin_overview", { p_pin: state.pin });
+        const data = await S.callCloudRpc("brisa_admin_overview", { p_token: state.adminToken });
         if (data && data.authorized) {
           nextOrders = Array.isArray(data.orders) ? data.orders : [];
           nextAccounts = Array.isArray(data.accounts) ? data.accounts : [];
@@ -3559,7 +3569,9 @@
   lockBtn.addEventListener("click", () => {
     sessionStorage.removeItem(SESSION_PIN_KEY);
     sessionStorage.removeItem(SESSION_TOKEN_KEY);
-    if (S.getBackendMode() === "supabase") S.logout();
+    if (S.getBackendMode() === "supabase" && state.adminToken) {
+      S.callCloudRpc("brisa_admin_logout", { p_token: state.adminToken }).catch(() => {});
+    }
     state.adminToken = "";
     state.pin = "";
     state.unlocked = false;
@@ -3594,6 +3606,7 @@
     if (mode === "supabase") {
       try {
         const res = await S.callCloudRpc("brisa_admin_change_pin", {
+          p_token: state.adminToken,
           p_current_pin: cur,
           p_new_pin: next
         });
@@ -3628,8 +3641,9 @@
       localStorage.setItem(LOCAL_PIN_KEY, next);
     }
 
-    state.pin = next;
-    sessionStorage.setItem(SESSION_PIN_KEY, next);
+    state.pin = mode === "supabase" ? "" : next;
+    if (mode === "supabase") sessionStorage.removeItem(SESSION_PIN_KEY);
+    else sessionStorage.setItem(SESSION_PIN_KEY, next);
     document.getElementById("pinModal").classList.add("hidden");
     showToast("PIN alterado com sucesso!");
   });
@@ -3684,7 +3698,7 @@
 
   // Boot
   updateSyncBadge();
-  if (state.adminToken && S.getBackendMode() === "local-server") {
+  if (state.adminToken && ["local-server", "supabase"].includes(S.getBackendMode())) {
     fetchAdminData("", true).catch(() => { sessionStorage.removeItem(SESSION_TOKEN_KEY); state.adminToken = ""; renderPinGate(); });
   } else if (state.pin) {
     fetchAdminData(state.pin, true).catch(() => renderPinGate());
