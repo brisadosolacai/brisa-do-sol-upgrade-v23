@@ -567,7 +567,8 @@ declare
   v_costs jsonb;
 begin
   select admin_pin into v_pin from public.store_settings where id = 1;
-  if coalesce(p_pin, '') <> coalesce(v_pin, '1234') then
+  if (auth.uid() is not null and not public.brisa_is_store_admin())
+     or (auth.uid() is null and coalesce(p_pin, '') <> coalesce(v_pin, '1234')) then
     return jsonb_build_object('authorized', false, 'error', 'PIN do lojista incorreto.');
   end if;
 
@@ -597,7 +598,8 @@ declare
   v_row public.supply_expenses;
 begin
   select admin_pin into v_pin from public.store_settings where id = 1;
-  if coalesce(p_pin, '') <> coalesce(v_pin, '1234') then
+  if (auth.uid() is not null and not public.brisa_is_store_admin())
+     or (auth.uid() is null and coalesce(p_pin, '') <> coalesce(v_pin, '1234')) then
     return jsonb_build_object('ok', false, 'error', 'PIN do lojista incorreto.');
   end if;
 
@@ -652,7 +654,8 @@ declare
   v_pin text;
 begin
   select admin_pin into v_pin from public.store_settings where id = 1;
-  if coalesce(p_pin, '') <> coalesce(v_pin, '1234') then
+  if (auth.uid() is not null and not public.brisa_is_store_admin())
+     or (auth.uid() is null and coalesce(p_pin, '') <> coalesce(v_pin, '1234')) then
     return jsonb_build_object('ok', false, 'error', 'PIN do lojista incorreto.');
   end if;
 
@@ -671,7 +674,8 @@ declare
   v_pin text;
 begin
   select admin_pin into v_pin from public.store_settings where id = 1;
-  if coalesce(p_pin, '') <> coalesce(v_pin, '1234') then
+  if (auth.uid() is not null and not public.brisa_is_store_admin())
+     or (auth.uid() is null and coalesce(p_pin, '') <> coalesce(v_pin, '1234')) then
     return jsonb_build_object('ok', false, 'error', 'PIN do lojista incorreto.');
   end if;
 
@@ -920,7 +924,8 @@ declare
   v_cfg public.store_settings;
 begin
   select * into v_cfg from public.store_settings where id = 1;
-  if coalesce(p_pin, '') <> coalesce(v_cfg.admin_pin, '1234') then
+  if (auth.uid() is not null and not public.brisa_is_store_admin())
+     or (auth.uid() is null and coalesce(p_pin, '') <> coalesce(v_cfg.admin_pin, '1234')) then
     return jsonb_build_object('authorized', false, 'error', 'PIN do lojista incorreto.');
   end if;
 
@@ -954,7 +959,8 @@ declare
   v_cfg public.store_settings;
 begin
   select * into v_cfg from public.store_settings where id = 1;
-  if coalesce(p_pin, '') <> coalesce(v_cfg.admin_pin, '1234') then
+  if (auth.uid() is not null and not public.brisa_is_store_admin())
+     or (auth.uid() is null and coalesce(p_pin, '') <> coalesce(v_cfg.admin_pin, '1234')) then
     return jsonb_build_object('ok', false, 'error', 'PIN do lojista incorreto.');
   end if;
 
@@ -988,7 +994,8 @@ declare
   v_res jsonb;
 begin
   select * into v_cfg from public.store_settings where id = 1;
-  if coalesce(p_pin, '') <> coalesce(v_cfg.admin_pin, '1234') then
+  if (auth.uid() is not null and not public.brisa_is_store_admin())
+     or (auth.uid() is null and coalesce(p_pin, '') <> coalesce(v_cfg.admin_pin, '1234')) then
     return jsonb_build_object('ok', false, 'error', 'PIN do lojista incorreto.');
   end if;
 
