@@ -488,7 +488,7 @@ $$;
 
 -- Permissões de execução para o cliente público (anon) do aplicativo web
 grant execute on function public.brisa_register_account(text, text, text, text, text, jsonb) to anon, authenticated;
-grant execute on function public.brisa_get_account(text) to anon, authenticated;
+revoke execute on function public.brisa_get_account(text) from public, anon, authenticated;
 grant execute on function public.brisa_update_favorites(text, jsonb) to anon, authenticated;
 grant execute on function public.brisa_create_order(text, text, text, text, text, text, text, text, text, boolean, jsonb, numeric) to anon, authenticated;
 grant execute on function public.brisa_customer_mark_received(text, text) to anon, authenticated;
