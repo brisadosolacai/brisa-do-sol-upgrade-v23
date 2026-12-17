@@ -19,6 +19,7 @@ jobs:
       - name: Check JavaScript syntax
         run: |
           set -eu
-          for file in server.js js/*.js; do
+          for file in server.js js/*.js tests/*.js; do
             node --check "$file"
           done
+          node --test tests/*.test.js

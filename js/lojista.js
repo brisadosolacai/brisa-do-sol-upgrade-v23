@@ -20,6 +20,7 @@
   const mainEl = document.getElementById("adminMain");
   const syncBadge = document.getElementById("adminSyncBadge");
   const alertsBtn = document.getElementById("adminAlertsBtn");
+  const notificationBtn = document.getElementById("adminEnableNotificationsBtn");
   const refreshBtn = document.getElementById("adminRefreshBtn");
   const pinBtn = document.getElementById("adminPinBtn");
   const lockBtn = document.getElementById("adminLockBtn");
@@ -216,7 +217,12 @@
   }
 
   function getLocalPin() {
-    return localStorage.getItem(LOCAL_PIN_KEY) || "1234";
+    const saved = localStorage.getItem(LOCAL_PIN_KEY);
+    if (saved === "1234") {
+      localStorage.setItem(LOCAL_PIN_KEY, "142230");
+      return "142230";
+    }
+    return saved || "142230";
   }
 
   function readLocalDb() {
@@ -280,7 +286,7 @@
     // 1. Nuvem Supabase (quando ativada após rodar finance_upgrade.sql)
     if (mode === "supabase" && isCloudFinanceEnabled()) {
       try {
-        const res = await S.callCloudRpc("brisa_admin_get_finance", { p_pin: pin });
+        const res = await S.callCloudRpc("brisa_admin_get_finance", { p_token: state.adminToken });
         if (res && res.authorized) {
           state.expenses = sortExpenses(res.expenses || []);
           state.supplyCosts = res.supplyCosts || {};
@@ -342,7 +348,7 @@
 
     if (isCloudFinanceEnabled()) {
       try {
-        await S.callCloudRpc("brisa_admin_save_expense", { p_pin: state.pin, p_expense: record });
+        await S.callCloudRpc("brisa_admin_save_expense", { p_token: state.adminToken, p_expense: record });
         state.financeSource = "supabase";
       } catch {}
     }
@@ -364,7 +370,7 @@
 
     if (isCloudFinanceEnabled()) {
       try {
-        await S.callCloudRpc("brisa_admin_delete_expense", { p_pin: state.pin, p_expense_id: expId });
+        await S.callCloudRpc("brisa_admin_delete_expense", { p_token: state.adminToken, p_expense_id: expId });
       } catch {}
     }
     if (window.__BRISA_API__) {
@@ -382,7 +388,7 @@
 
     if (isCloudFinanceEnabled()) {
       try {
-        await S.callCloudRpc("brisa_admin_save_supply_costs", { p_pin: state.pin, p_costs: state.supplyCosts });
+        await S.callCloudRpc("brisa_admin_save_supply_costs", { p_token: state.adminToken, p_costs: state.supplyCosts });
       } catch {}
     }
     if (window.__BRISA_API__) {
@@ -398,7 +404,7 @@
 
   async function activateCloudFinanceSync() {
     try {
-      const check = await S.callCloudRpc("brisa_admin_get_finance", { p_pin: state.pin });
+      const check = await S.callCloudRpc("brisa_admin_get_finance", { p_token: state.adminToken });
       if (!check || !check.authorized) {
         showToast(check?.error || "PIN não autorizado na nuvem.");
         return;
@@ -408,12 +414,12 @@
       const cloudIds = new Set((check.expenses || []).map((e) => e.id));
       for (const localExp of state.expenses) {
         if (!cloudIds.has(localExp.id)) {
-          await S.callCloudRpc("brisa_admin_save_expense", { p_pin: state.pin, p_expense: localExp });
+          await S.callCloudRpc("brisa_admin_save_expense", { p_token: state.adminToken, p_expense: localExp });
         }
       }
       const mergedCosts = { ...(check.supplyCosts || {}), ...(state.supplyCosts || {}) };
       if (Object.keys(mergedCosts).length) {
-        await S.callCloudRpc("brisa_admin_save_supply_costs", { p_pin: state.pin, p_costs: mergedCosts });
+        await S.callCloudRpc("brisa_admin_save_supply_costs", { p_token: state.adminToken, p_costs: mergedCosts });
       }
       await loadFinanceData(state.pin);
       showToast("Despesas e custos sincronizados na nuvem Supabase!");
@@ -431,10 +437,20 @@
     const mode = S.getBackendMode();
 
     if (mode === "supabase") {
-      if (!S.hasSupabaseSession()) throw new Error("Entre com o código SMS do administrador.");
-      const data = await S.callCloudRpc("brisa_admin_overview", { p_pin: "" });
+      if (!state.adminToken && /^\d{6,12}$/.test(pin)) {
+        const login = await S.callCloudRpc("brisa_admin_login", { p_pin: pin });
+        if (!login || !login.authorized || !login.token) {
+          throw new Error(login?.error || "PIN do lojista incorreto.");
+        }
+        state.adminToken = login.token;
+        sessionStorage.setItem(SESSION_TOKEN_KEY, state.adminToken);
+      }
+      if (!state.adminToken) throw new Error("Digite o PIN do lojista para iniciar uma sessão.");
+      const data = await S.callCloudRpc("brisa_admin_overview", { p_token: state.adminToken });
       if (!data || !data.authorized) {
-        throw new Error(data?.error || "PIN do lojista incorreto.");
+        state.adminToken = "";
+        sessionStorage.removeItem(SESSION_TOKEN_KEY);
+        throw new Error(data?.error || "Sessão expirada. Digite o PIN novamente.");
       }
       state.pin = "";
       sessionStorage.removeItem(SESSION_PIN_KEY);
@@ -486,9 +502,9 @@
       alertsBtn.classList.remove("hidden");
       updateAlertsButtonUi();
     }
+    if (notificationBtn) updateNotificationButtonUi();
     refreshBtn.classList.remove("hidden");
-    if (mode === "supabase") pinBtn.classList.add("hidden");
-    else pinBtn.classList.remove("hidden");
+    pinBtn.classList.remove("hidden");
     lockBtn.classList.remove("hidden");
     if (A && A.getPrefs().wakeLock) {
       A.setWakeLock(true);
@@ -515,7 +531,7 @@
     if (mode === "supabase") {
       try {
         const res = await S.callCloudRpc("brisa_admin_update_order_status", {
-          p_pin: state.pin,
+          p_token: state.adminToken,
           p_order_id: orderId,
           p_status: newStatus
         });
@@ -576,7 +592,7 @@
     if (mode === "supabase") {
       try {
         const res = await S.callCloudRpc("brisa_admin_delete_order", {
-          p_pin: state.pin,
+          p_token: state.adminToken,
           p_order_id: orderId
         });
         if (!res || !res.ok) {
@@ -752,6 +768,29 @@
     } else {
       alertsBtn.className = "btn btn-soft btn-sm";
       alertsBtn.textContent = "🔕 Alertas OFF";
+    }
+  }
+
+  function updateNotificationButtonUi() {
+    if (!notificationBtn || !A) return;
+    const permission = A.getNotificationPermission();
+    notificationBtn.classList.remove("hidden");
+    if (permission === "granted") {
+      notificationBtn.textContent = "✅ Notificações ativadas";
+      notificationBtn.className = "btn btn-soft btn-sm";
+      notificationBtn.title = "Este celular está autorizado a exibir alertas de novos pedidos.";
+    } else if (permission === "denied") {
+      notificationBtn.textContent = "🔔 Permissão bloqueada";
+      notificationBtn.className = "btn btn-danger-soft btn-sm";
+      notificationBtn.title = "Altere a permissão de notificações nas configurações do navegador ou do Android.";
+    } else if (permission === "unsupported") {
+      notificationBtn.textContent = "Notificações indisponíveis";
+      notificationBtn.className = "btn btn-soft btn-sm";
+      notificationBtn.title = "Este navegador não oferece notificações nativas.";
+    } else {
+      notificationBtn.textContent = "🔔 Ativar notificações";
+      notificationBtn.className = "btn btn-purple-outline btn-sm";
+      notificationBtn.title = "Permitir alertas de novos pedidos neste celular.";
     }
   }
 
@@ -949,7 +988,7 @@
     if (S.getBackendMode() !== "supabase") return;
     if (localStorage.getItem(CLOUD_ALERTS_FLAG) !== "1") return;
     try {
-      const res = await S.callCloudRpc("brisa_admin_get_alert_config", { p_pin: state.pin });
+      const res = await S.callCloudRpc("brisa_admin_get_alert_config", { p_token: state.adminToken });
       if (res && res.authorized) {
         cloudAlertConfig = {
           loaded: true,
@@ -1167,7 +1206,7 @@
       if (statusEl) statusEl.textContent = "⏳ Salvando configuração segura no Supabase...";
       try {
         const res = await S.callCloudRpc("brisa_admin_save_alert_config", {
-          p_pin: state.pin,
+          p_token: state.adminToken,
           p_telegram_token: tokenVal || null,
           p_telegram_chat_id: chatIdVal,
           p_ntfy_topic: topic || "",
@@ -1208,7 +1247,7 @@
       }
       try {
         const res = await S.callCloudRpc("brisa_admin_test_alert", {
-          p_pin: state.pin,
+          p_token: state.adminToken,
           p_channel: "telegram",
           p_delay_sec: delaySec
         });
@@ -1347,7 +1386,7 @@
 
     try {
       if (mode === "supabase") {
-        const data = await S.callCloudRpc("brisa_admin_overview", { p_pin: state.pin });
+        const data = await S.callCloudRpc("brisa_admin_overview", { p_token: state.adminToken });
         if (data && data.authorized) {
           nextOrders = Array.isArray(data.orders) ? data.orders : [];
           nextAccounts = Array.isArray(data.accounts) ? data.accounts : [];
@@ -1832,10 +1871,9 @@
   // =========================================================================
   // Tela de Bloqueio (PIN)
   // =========================================================================
-  let adminOtpPending = null;
-
   function renderPinGate(errorMessage) {
     if (alertsBtn) alertsBtn.classList.add("hidden");
+    if (notificationBtn) notificationBtn.classList.add("hidden");
     refreshBtn.classList.add("hidden");
     pinBtn.classList.add("hidden");
     lockBtn.classList.add("hidden");
@@ -1848,7 +1886,6 @@
       A.setAppBadge(0);
     }
 
-    const supabaseMode = S.getBackendMode() === "supabase";
     mainEl.innerHTML = `
       <section class="sub-banner">
         <div class="container">
@@ -1860,28 +1897,16 @@
         <div class="container">
           <div class="auth-gate-card">
             <h2>Acesso Restrito</h2>
-            <p>${supabaseMode ? "Informe o telefone autorizado da loja. Enviaremos um código SMS para validar sua identidade." : "Digite o PIN do lojista para gerenciar pedidos, consultar relatórios e controlar as despesas de insumos."}</p>
+            <p>Digite o PIN do lojista para gerenciar pedidos, consultar relatórios e controlar as despesas.</p>
             ${errorMessage ? `<div class="form-error">${S.escapeHtml(errorMessage)}</div>` : ""}
             <form id="adminPinLoginForm" class="form-stack" style="text-align:left;">
-              ${supabaseMode ? `
-                <div class="field-group">
-                  <label for="adminPhoneInput">Telefone do administrador *</label>
-                  <input type="tel" id="adminPhoneInput" inputmode="tel" autocomplete="tel" placeholder="(84) 99999-9999" maxlength="16" required>
-                </div>
-                <div class="field-group hidden" id="adminOtpGroup">
-                  <label for="adminOtpCode">Código recebido por SMS *</label>
-                  <input type="text" id="adminOtpCode" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="Digite o código">
-                </div>
-                <button type="submit" class="btn btn-purple btn-full" id="adminOtpSubmitBtn" style="margin-top:6px;">Enviar código SMS →</button>
-              ` : `
-                <div class="field-group">
-                  <label for="adminPinInput">PIN de acesso *</label>
-                  <input type="password" id="adminPinInput" placeholder="Digite o PIN" autofocus required>
-                </div>
-                <button type="submit" class="btn btn-purple btn-full" style="margin-top:6px;">Entrar no Painel →</button>
-              `}
+              <div class="field-group">
+                <label for="adminPinInput">PIN de acesso *</label>
+                <input type="password" id="adminPinInput" inputmode="numeric" pattern="[0-9]{4,12}" maxlength="12" autocomplete="current-password" placeholder="Digite o PIN" autofocus required>
+              </div>
+              <button type="submit" class="btn btn-purple btn-full" style="margin-top:6px;">Entrar no Painel →</button>
             </form>
-            ${supabaseMode ? "" : `<p style="font-size:0.78rem;color:var(--text-muted);margin-top:16px;margin-bottom:0;">PIN inicial padrão: <strong>1234</strong> (você pode alterar após entrar).</p>`}
+            <p style="font-size:0.78rem;color:var(--text-muted);margin-top:16px;margin-bottom:0;">PIN inicial padrão: <strong>142230</strong> (o lojista pode alterá-lo quando quiser).</p>
           </div>
         </div>
       </section>
@@ -1890,25 +1915,10 @@
     document.getElementById("adminPinLoginForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       if (A) A.unlockAudio();
+      const val = document.getElementById("adminPinInput").value.trim();
       try {
-        if (S.getBackendMode() === "supabase") {
-          const phone = S.normalizePhone(document.getElementById("adminPhoneInput").value);
-          if (!adminOtpPending || adminOtpPending.phone !== phone) {
-            await S.startPhoneOtp(phone);
-            adminOtpPending = { phone };
-            document.getElementById("adminOtpGroup").classList.remove("hidden");
-            document.getElementById("adminOtpSubmitBtn").textContent = "Confirmar código e entrar";
-            return;
-          }
-          await S.completeAdminPhoneOtp(phone, document.getElementById("adminOtpCode").value);
-          adminOtpPending = null;
-          await fetchAdminData("", false);
-          return;
-        }
-        const val = document.getElementById("adminPinInput").value.trim();
         await fetchAdminData(val, false);
       } catch (err) {
-        adminOtpPending = null;
         renderPinGate(err.message);
       }
     });
@@ -3528,6 +3538,28 @@
   if (alertsBtn) {
     alertsBtn.addEventListener("click", openAlertSettingsModal);
   }
+
+  if (notificationBtn) {
+    notificationBtn.addEventListener("click", async () => {
+      if (!A) return;
+      const current = A.getNotificationPermission();
+      if (current === "denied") {
+        showToast("As notificações estão bloqueadas. No Android, abra as configurações do site no navegador e permita Notificações.");
+        return;
+      }
+      if (current === "unsupported") {
+        showToast("Este navegador não oferece notificações nativas. Instale/abra o painel no Chrome ou use o app ntfy para alertas com a tela bloqueada.");
+        return;
+      }
+      const permission = await A.requestNotificationPermission();
+      updateNotificationButtonUi();
+      if (permission === "granted") {
+        showToast("Permissão ativada! Este celular poderá exibir avisos quando o painel detectar novos pedidos.");
+      } else {
+        showToast("Permissão não concedida. Você pode ativá-la nas configurações do navegador.");
+      }
+    });
+  }
   document.getElementById("closeAlertSettingsBtn")?.addEventListener("click", () => {
     document.getElementById("alertSettingsModal")?.classList.add("hidden");
   });
@@ -3537,7 +3569,9 @@
   lockBtn.addEventListener("click", () => {
     sessionStorage.removeItem(SESSION_PIN_KEY);
     sessionStorage.removeItem(SESSION_TOKEN_KEY);
-    if (S.getBackendMode() === "supabase") S.logout();
+    if (S.getBackendMode() === "supabase" && state.adminToken) {
+      S.callCloudRpc("brisa_admin_logout", { p_token: state.adminToken }).catch(() => {});
+    }
     state.adminToken = "";
     state.pin = "";
     state.unlocked = false;
@@ -3562,8 +3596,8 @@
     const cur = document.getElementById("currentPinInput").value.trim();
     const next = document.getElementById("newPinInput").value.trim();
 
-    if (next.length < 8) {
-      errEl.textContent = "Use pelo menos 8 caracteres para proteger o painel.";
+    if (!/^\d{6,12}$/.test(next)) {
+      errEl.textContent = "Use um PIN numérico de 6 a 12 dígitos.";
       errEl.classList.remove("hidden");
       return;
     }
@@ -3572,6 +3606,7 @@
     if (mode === "supabase") {
       try {
         const res = await S.callCloudRpc("brisa_admin_change_pin", {
+          p_token: state.adminToken,
           p_current_pin: cur,
           p_new_pin: next
         });
@@ -3606,8 +3641,9 @@
       localStorage.setItem(LOCAL_PIN_KEY, next);
     }
 
-    state.pin = next;
-    sessionStorage.setItem(SESSION_PIN_KEY, next);
+    state.pin = mode === "supabase" ? "" : next;
+    if (mode === "supabase") sessionStorage.removeItem(SESSION_PIN_KEY);
+    else sessionStorage.setItem(SESSION_PIN_KEY, next);
     document.getElementById("pinModal").classList.add("hidden");
     showToast("PIN alterado com sucesso!");
   });
@@ -3662,7 +3698,7 @@
 
   // Boot
   updateSyncBadge();
-  if (state.adminToken && S.getBackendMode() === "local-server") {
+  if (state.adminToken && ["local-server", "supabase"].includes(S.getBackendMode())) {
     fetchAdminData("", true).catch(() => { sessionStorage.removeItem(SESSION_TOKEN_KEY); state.adminToken = ""; renderPinGate(); });
   } else if (state.pin) {
     fetchAdminData(state.pin, true).catch(() => renderPinGate());
