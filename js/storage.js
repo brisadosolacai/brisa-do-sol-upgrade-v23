@@ -206,9 +206,8 @@ window.BRISA_STORAGE = (function () {
     const cfg = getCloudConfig();
     if (!cfg) throw new Error("Nuvem Supabase não configurada.");
     const headers = { "Content-Type": "application/json", apikey: cfg.key };
-    const accessToken = await getValidAccessToken();
-    if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
-    else if (cfg.key.startsWith("eyJ")) headers.Authorization = `Bearer ${cfg.key}`;
+    // Fluxo PIN/WhatsApp usa somente a chave pública anon; não reaproveita sessões OTP antigas.
+    if (cfg.key.startsWith("eyJ")) headers.Authorization = `Bearer ${cfg.key}`;
 
     const res = await fetch(`${cfg.url}/rest/v1/rpc/${encodeURIComponent(fnName)}`, {
       method: "POST", cache: "no-store", headers, body: JSON.stringify(params)
