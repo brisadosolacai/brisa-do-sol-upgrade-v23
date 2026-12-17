@@ -7,9 +7,9 @@
  *   3. Em "Project Settings -> API" (ou "Data API"), copie a URL e a chave pública (anon / publishable) abaixo:
  */
 window.BRISA_CLOUD_CONFIG = {
-  supabaseUrl: "https://hrshklsyrqowdzwocvdy.supabase.co",
-  supabaseAnonKey: "sb_publishable_OiRdXvIXdMPzsSN0tGwj6g_xwIooC3X",
+  supabaseUrl: "https://ixiyqdhneannsjojepsv.supabase.co",
+  supabaseAnonKey: "sb_publishable_MhWzLZlBko0rt88ZK79jsA_AkvR2NAM",
   // Canal privado gratuito no app ntfy (Android/iPhone) para receber Push URGENTE mesmo com a tela bloqueada!
   // Instale o app "ntfy", toque em "+" e inscreva-se exatamente neste nome de canal:
-  ntfyTopic: "brisadosol-pedidos-8k4m9p2x"
+  ntfyTopic: "brisadosol-pedidos-homologacao"
 };
