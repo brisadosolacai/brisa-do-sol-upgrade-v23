@@ -84,9 +84,6 @@ window.BRISA_STORAGE = (function () {
     let data = {};
     try { data = raw ? JSON.parse(raw) : {}; } catch {}
     if (!res.ok) {
-      if (res.status === 401 && readAuthSession()?.access_token) {
-        throw new Error("Sessão expirada. Entre novamente com o código SMS.");
-      }
       throw new Error(data.message || data.error || data.hint || "Erro ao comunicar com o banco em nuvem.");
     }
     return data;
