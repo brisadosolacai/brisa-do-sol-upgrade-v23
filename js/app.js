@@ -2428,6 +2428,12 @@
         showToast(res.isExisting ? `Bem-vindo(a) de volta, ${S.firstName(res.account.name)}!` : `Conta criada para ${S.firstName(res.account.name)}!`);
         renderCurrentRoute();
       } catch (ex) {
+        if (S.getBackendMode() === "supabase" && authOtpState.register) {
+          authOtpState.register = null;
+          document.getElementById("regOtpCode").value = "";
+          document.getElementById("regOtpGroup").classList.add("hidden");
+          document.getElementById("regSubmitBtn").textContent = "Enviar código SMS →";
+        }
         err.textContent = ex.message;
         err.classList.remove("hidden");
       }
@@ -2466,6 +2472,12 @@
         showToast(`Olá, ${S.firstName(res.account.name)}! Histórico carregado.`);
         renderCurrentRoute();
       } catch (ex) {
+        if (S.getBackendMode() === "supabase" && authOtpState.login) {
+          authOtpState.login = null;
+          document.getElementById("loginOtpCode").value = "";
+          document.getElementById("loginOtpGroup").classList.add("hidden");
+          document.getElementById("loginSubmitBtn").textContent = "Enviar código SMS →";
+        }
         err.textContent = ex.message;
         err.classList.remove("hidden");
       }
