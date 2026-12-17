@@ -470,8 +470,8 @@ begin
   if coalesce(p_current_pin, '') <> coalesce(v_pin, '1234') then
     return jsonb_build_object('ok', false, 'error', 'PIN atual incorreto.');
   end if;
-  if char_length(v_next) < 4 or char_length(v_next) > 12 then
-    return jsonb_build_object('ok', false, 'error', 'O novo PIN deve ter entre 4 e 12 caracteres.');
+  if char_length(v_next) < 8 or char_length(v_next) > 64 then
+    return jsonb_build_object('ok', false, 'error', 'Use entre 8 e 64 caracteres para o novo PIN.');
   end if;
 
   update public.store_settings
