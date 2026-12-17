@@ -218,7 +218,7 @@ create trigger trg_brisa_order_push_alert
   execute function public._brisa_trg_notify_new_order();
 
 -- 7. RPC 14 (Lojista): Ler configuração de alertas (validado por PIN)
-create or replace function public.brisa_admin_get_alert_config(p_pin text)
+create or replace function public.brisa_admin_get_alert_config(p_token text)
 returns jsonb
 language plpgsql
 security definer
@@ -228,9 +228,8 @@ declare
   v_cfg public.store_settings;
 begin
   select * into v_cfg from public.store_settings where id = 1;
-  if (auth.uid() is not null and not public.brisa_is_store_admin())
-     or (auth.uid() is null and coalesce(p_pin, '') <> coalesce(v_cfg.admin_pin, '1234')) then
-    return jsonb_build_object('authorized', false, 'error', 'PIN do lojista incorreto.');
+  if not public._brisa_admin_session_valid(p_token) then
+    return jsonb_build_object('authorized', false, 'error', 'Sessão do lojista expirada.');
   end if;
 
   return jsonb_build_object(
@@ -248,7 +247,7 @@ $$;
 
 -- 8. RPC 15 (Lojista): Salvar configuração de Telegram / ntfy (validado por PIN)
 create or replace function public.brisa_admin_save_alert_config(
-  p_pin text,
+  p_token text,
   p_telegram_token text default null,
   p_telegram_chat_id text default null,
   p_ntfy_topic text default null,
@@ -263,9 +262,8 @@ declare
   v_cfg public.store_settings;
 begin
   select * into v_cfg from public.store_settings where id = 1;
-  if (auth.uid() is not null and not public.brisa_is_store_admin())
-     or (auth.uid() is null and coalesce(p_pin, '') <> coalesce(v_cfg.admin_pin, '1234')) then
-    return jsonb_build_object('ok', false, 'error', 'PIN do lojista incorreto.');
+  if not public._brisa_admin_session_valid(p_token) then
+    return jsonb_build_object('ok', false, 'error', 'Sessão do lojista expirada.');
   end if;
 
   update public.store_settings
@@ -277,13 +275,13 @@ begin
     updated_at         = now()
   where id = 1;
 
-  return public.brisa_admin_get_alert_config(p_pin) || jsonb_build_object('ok', true);
+  return public.brisa_admin_get_alert_config(p_token) || jsonb_build_object('ok', true);
 end;
 $$;
 
 -- 9. RPC 16 (Lojista): Enviar alerta de teste direto do servidor (suporta atraso p/ testar tela bloqueada!)
 create or replace function public.brisa_admin_test_alert(
-  p_pin text,
+  p_token text,
   p_channel text default 'telegram',
   p_delay_sec integer default 0
 )
@@ -298,9 +296,8 @@ declare
   v_res jsonb;
 begin
   select * into v_cfg from public.store_settings where id = 1;
-  if (auth.uid() is not null and not public.brisa_is_store_admin())
-     or (auth.uid() is null and coalesce(p_pin, '') <> coalesce(v_cfg.admin_pin, '1234')) then
-    return jsonb_build_object('ok', false, 'error', 'PIN do lojista incorreto.');
+  if not public._brisa_admin_session_valid(p_token) then
+    return jsonb_build_object('ok', false, 'error', 'Sessão do lojista expirada.');
   end if;
 
   if v_delay > 0 then
