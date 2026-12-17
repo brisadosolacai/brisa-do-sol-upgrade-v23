@@ -346,7 +346,7 @@ window.BRISA_STORAGE = (function () {
       let nextOrders = null;
 
       if (mode === "supabase") {
-        const data = await callCloudRpc("brisa_get_account", { p_phone: phone });
+        const data = await callCloudRpc("brisa_get_account", { p_phone: phone }, true);
         if (data && data.found && data.account) {
           nextAccount = data.account;
           nextOrders = Array.isArray(data.orders) ? data.orders : [];
@@ -414,7 +414,7 @@ window.BRISA_STORAGE = (function () {
         return;
       }
       try {
-        const data = await callCloudRpc("brisa_get_account", { p_phone: savedPhone });
+        const data = await callCloudRpc("brisa_get_account", { p_phone: savedPhone }, true);
         if (data && data.found && data.account) {
           state.currentAccount = data.account;
           state.orders = Array.isArray(data.orders) ? data.orders : [];
@@ -492,7 +492,7 @@ window.BRISA_STORAGE = (function () {
         p_neighborhood: neighborhood !== undefined ? String(neighborhood || "").trim() : null,
         p_reference: reference !== undefined ? String(reference || "").trim() : null,
         p_favorites: favsToSend
-      });
+      }, true);
       state.currentAccount = data.account;
       state.orders = data.orders || [];
       localStorage.setItem(SESSION_KEY, cleanPhone);
@@ -559,7 +559,7 @@ window.BRISA_STORAGE = (function () {
     const mode = getBackendMode();
 
     if (mode === "supabase") {
-      const data = await callCloudRpc("brisa_get_account", { p_phone: cleanPhone });
+      const data = await callCloudRpc("brisa_get_account", { p_phone: cleanPhone }, true);
       if (!data || !data.found || !data.account) {
         throw new Error("Nenhuma conta encontrada com este WhatsApp. Confira o número ou crie sua conta.");
       }
@@ -648,7 +648,7 @@ window.BRISA_STORAGE = (function () {
         p_save_address: Boolean(payload.saveAddress),
         p_items: cart,
         p_subtotal: subtotal
-      });
+      }, true);
 
       state.currentAccount = data.account;
       state.orders = data.orders || [];
@@ -757,7 +757,7 @@ window.BRISA_STORAGE = (function () {
         const res = await callCloudRpc("brisa_customer_mark_received", {
           p_phone: state.currentAccount.phone,
           p_order_id: orderId
-        });
+        }, true);
         if (res && res.ok) {
           const idx = state.orders.findIndex((o) => o.id === orderId);
           if (idx !== -1) {
@@ -870,7 +870,7 @@ window.BRISA_STORAGE = (function () {
         callCloudRpc("brisa_update_favorites", {
           p_phone: state.currentAccount.phone,
           p_favorites: next
-        }).catch(() => {});
+        }, true).catch(() => {});
       } else if (mode === "local-server") {
         fetch("/api/accounts/favorites", {
           method: "POST",
