@@ -118,7 +118,8 @@ window.BRISA_STORAGE = (function () {
       .replace(/&/g, "&amp;")
       .replace(/</g, "&lt;")
       .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;");
+      .replace(/"/g, "&quot;")
+      .replace(/\x27/g, "&#39;");
   }
 
   function normalizePhone(raw) {
