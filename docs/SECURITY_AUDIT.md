@@ -62,3 +62,20 @@ O nome do tópico está no arquivo público `js/cloud-config.js`. Tópicos ntfy 
 ## Nota de segurança sobre a chave do frontend
 
 A chave `sb_publishable_...` encontrada em `js/cloud-config.js` é uma chave publicável, não uma chave secreta. Ela pode existir no cliente desde que RLS, grants e autorização das funções estejam corretamente configurados. Nunca inserir uma chave `service_role` ou `sb_secret_...` nesse arquivo.
+
+
+## Implementações já realizadas nesta branch
+
+- Servidor Node local: login administrativo dedicado, sessões aleatórias temporárias com expiração deslizante de 8 horas, limitação de cinco tentativas por IP com bloqueio temporário de 15 minutos e comparação de PIN em tempo constante.
+- PIN local: migração automática do PIN legado para hash scrypt na primeira autenticação correta; troca de PIN atualiza o hash.
+- Rotas locais administrativas: overview, finanças, despesas, custos, alteração de PIN, alteração de status e exclusão de pedidos exigem sessão.
+- Confirmação do cliente no servidor local: só permite marcar como concluído um pedido cujo telefone coincide com o telefone enviado na confirmação.
+- SQL: scripts consolidados e incrementais agora fixam `search_path` vazio nas funções SECURITY DEFINER; incluído script para aplicar a configuração em bancos já instalados.
+- Painel: ajustes de responsividade, alvos de toque e foco por teclado; cache PWA atualizado para v24.
+
+## Limitações ainda abertas
+
+- As RPCs Supabase do painel continuam autorizadas por PIN compartilhado; é necessária migração para identidade/role administrativa, rate limiting e remoção de grants anônimos para funções administrativas.
+- As RPCs de conta e pedidos Supabase ainda aceitam telefone como identidade, portanto não protegem contra consulta por terceiros que conheçam o número. A correção completa exige Supabase Auth OTP e migração dos registros para `auth.uid()`.
+- O servidor Node local continua destinado apenas ao uso local (bind em 127.0.0.1); não o publique em rede antes de proteger também cadastro, consulta e favoritos do cliente.
+- Não foi possível executar migrações no projeto Supabase nem validar notificações reais sem acesso ao ambiente de produção.
