@@ -88,15 +88,23 @@ function readDb() {
   ensureDb();
   try {
     const parsed = JSON.parse(fs.readFileSync(DB_PATH, "utf-8"));
-    return {
+    let adminPinHash = parsed.adminPinHash && typeof parsed.adminPinHash === "object" ? parsed.adminPinHash : null;
+    // Migra o hash do PIN antigo padrão 1234 para o novo padrão 142230, sem alterar PINs personalizados.
+    if (adminPinHash?.salt && adminPinHash?.hash) {
+      const legacyHash = crypto.scryptSync("1234", adminPinHash.salt, 64).toString("hex");
+      if (safeEqual(legacyHash, adminPinHash.hash)) adminPinHash = hashPin("142230");
+    }
+    const db = {
       nextOrderSeq: Number(parsed.nextOrderSeq || 1001),
       adminPin: parsed.adminPin === "1234" ? "142230" : (parsed.adminPin ? String(parsed.adminPin) : ""),
-      adminPinHash: parsed.adminPinHash && typeof parsed.adminPinHash === "object" ? parsed.adminPinHash : null,
+      adminPinHash,
       accounts: parsed.accounts || {},
       orders: Array.isArray(parsed.orders) ? parsed.orders : [],
       expenses: Array.isArray(parsed.expenses) ? parsed.expenses : [],
       supplyCosts: parsed.supplyCosts && typeof parsed.supplyCosts === "object" ? parsed.supplyCosts : {}
     };
+    if (adminPinHash !== parsed.adminPinHash) writeDb(db);
+    return db;
   } catch {
     return { nextOrderSeq: 1001, adminPin: "142230", accounts: {}, orders: [], expenses: [], supplyCosts: {} };
   }
