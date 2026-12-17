@@ -239,12 +239,12 @@ window.BRISA_ALERTS = (function () {
 
   // ---- Notificação Nativa do Celular / Navegador ----
   function getNotificationPermission() {
-    if (typeof window === "undefined" || !("Notification" in window)) return "unsupported";
+    if (typeof window === "undefined" || !("Notification" in window) || !window.isSecureContext) return "unsupported";
     return Notification.permission; // granted | default | denied
   }
 
   async function requestNotificationPermission() {
-    if (!("Notification" in window)) return "unsupported";
+    if (!("Notification" in window) || !window.isSecureContext) return "unsupported";
     if (Notification.permission === "granted") return "granted";
     try {
       return await Notification.requestPermission();
