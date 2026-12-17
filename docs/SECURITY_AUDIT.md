@@ -1,82 +1,66 @@
-# Auditoria inicial de segurança — Brisa do Sol
+# Auditoria de segurança — Brisa do Sol
 
 Data da revisão: 17/12/2026  
-Base: branch `main` do repositório `brisa-do-sol-upgrade-v23`.
+Base: branch de melhorias `codex/security-and-quality-upgrade`.
 
-## Escopo
+## Decisões funcionais respeitadas
 
-Revisão estática dos arquivos `supabase/schema.sql`, `supabase/finance_upgrade.sql`, `js/cloud-config.js`, `js/storage.js`, `js/lojista.js`, `server.js`, `index.html`, `lojista.html` e `README.md`. Não foram executados testes contra o projeto Supabase nem testes de integração no navegador.
+- **Clientes sem SMS/OTP:** cadastro e acesso continuam usando nome, WhatsApp e endereço, como solicitado. Não foi adicionado provedor de SMS nem fluxo OTP.
+- **Lojista por PIN:** PIN inicial `142230`, alterável no painel. No modo Supabase, a nova migração transforma o PIN em hash bcrypt e cria sessões temporárias.
+- **Isolamento:** as alterações permanecem na branch secundária; não foram mescladas nem implantadas no app original.
 
-## Achados prioritários
+## Achados e tratamento
 
-### Crítico — contas e pedidos podem ser consultados/alterados usando apenas o telefone
+### Alto — telefone do cliente não comprova titularidade
 
-As RPCs `brisa_get_account(p_phone)`, `brisa_register_account(...)` e `brisa_update_favorites(p_phone,...)` são concedidas a `anon` e `authenticated`. A consulta de conta retorna dados pessoais e todo o histórico de pedidos; o cadastro/atualização aceita o telefone como identificador sem prova de posse. Como consequência, um terceiro que conheça ou adivinhe um telefone pode consultar dados e sobrescrever dados da conta. O mesmo modelo de confiança aparece no fluxo de sessão do cliente em `js/storage.js`.
+As RPCs de cliente identificam a conta pelo telefone/WhatsApp. Sem OTP ou outro segredo individual, alguém que conheça um número poderá consultar e atualizar os dados e pedidos associados a ele.
 
-**Correção necessária:** introduzir autenticação verificável (preferencialmente Supabase Auth com OTP por telefone) e vincular cada conta/pedido a um UUID de usuário. Aplicar RLS por identidade. Não basta esconder os botões ou filtrar pelo telefone no JavaScript.
+**Situação:** risco conhecido e aceito no fluxo simplificado solicitado. Não declarar a autenticação do cliente como forte. A correção completa exigiria uma etapa de comprovação de posse do número ou outro fator privado, o que não foi incluído por decisão do produto.
 
-### Crítico — funções administrativas expostas a chamadas públicas e tentativa de PIN
+### Alto — PIN administrativo era enviado em cada chamada RPC
 
-As RPCs administrativas de pedidos e finanças são concedidas a `anon` e `authenticated`, recebendo o PIN em cada chamada. Isso permite tentativas automatizadas contra o PIN no endpoint público; o PIN padrão `1234` também é inserido pelo SQL quando a configuração é criada. As operações de overview, atualização/exclusão de pedidos e finanças dependem desse segredo compartilhado.
+O fluxo anterior enviava o PIN em cada operação administrativa, permitindo tentativas repetidas contra o endpoint público.
 
-**Correção necessária:** remover o PIN como mecanismo primário de autorização e exigir identidade autenticada com papel administrativo verificado no servidor/banco. Adicionar limitação de tentativas, trilha de auditoria e procedimento de troca de credenciais. Antes de habilitar esse fluxo, substituir o PIN padrão.
+**Correção preparada:** `supabase/admin_pin_sessions.sql`:
+- migra o PIN atual para hash bcrypt e limpa o valor em texto;
+- cria tokens aleatórios, armazenando apenas o hash do token;
+- sessões expiram em 8 horas e podem ser revogadas ao bloquear o painel;
+- limita cinco falhas de PIN por IP em uma janela de 15 minutos;
+- substitui as RPCs administrativas de pedidos e finanças para exigir token válido;
+- remove as antigas assinaturas administrativas que recebiam PIN em cada chamada.
 
-### Alto — funções SECURITY DEFINER usam search_path = public
+O painel foi atualizado para obter o token no login e reutilizá-lo nas operações, sem persistir o PIN em sessão. Os endpoints locais Node continuam usando sessão bearer temporária.
 
-As funções privilegiadas do SQL usam `SECURITY DEFINER SET search_path = public`. A documentação atual do Supabase recomenda fixar `search_path = ''` e qualificar explicitamente os objetos por schema em funções SECURITY DEFINER. A correção deve ser feita com cuidado em todas as funções e acompanhada de testes, pois mudar o search_path sem qualificar referências pode quebrar as RPCs.
+**Dependência:** a migração ainda precisa ser aplicada e testada no Supabase de homologação antes de considerar o fluxo em nuvem ativo. A ordem está documentada no README; `admin_pin_sessions.sql` deve ser executado por último.
 
-**Correção necessária:** revisar cada função SECURITY DEFINER, qualificar tabelas, sequências e funções, fixar search_path vazio e conceder EXECUTE apenas aos papéis estritamente necessários.
+### Alto — funções SECURITY DEFINER
 
-### Alto — servidor Node local possui rotas sem autenticação
+Os scripts da branch fixam `search_path = ''` e qualificam os objetos por schema. Bancos existentes podem usar `supabase/security_hardening.sql`.
 
-Em `server.js`, rotas de leitura de conta, alteração de favoritos, criação de pedido e PATCH/DELETE de pedido não exigem autenticação. O servidor atualmente faz bind em `127.0.0.1`, limitando a exposição normal à própria máquina; não deve ser publicado em rede ou proxy reverso antes de implementar autenticação e autorização nessas rotas.
+### Médio — servidor Node local
 
-### Médio — tópico de notificações ntfy fica exposto no código-fonte
+O servidor local usa sessão temporária e vincula a confirmação do pedido ao telefone informado. Continua fazendo bind em `127.0.0.1`; não deve ser exposto em rede ou por proxy reverso antes de uma revisão adicional das rotas de clientes.
 
-O nome do tópico está no arquivo público `js/cloud-config.js`. Tópicos ntfy não devem ser tratados como canal privado apenas por serem difíceis de adivinhar. Não enviar dados pessoais ou detalhes de pedidos em notificações públicas. Migrar para autenticação/ACL ou um canal de notificação protegido e rotacionar o tópico atual se ele já recebeu mensagens sensíveis.
+### Médio — notificações ntfy
 
-## Plano de execução recomendado
+O nome do tópico ntfy não deve ser tratado como segredo. Evite incluir dados pessoais ou detalhes sensíveis de pedidos em tópicos públicos; use ACL/autenticação e rotacione tópicos já expostos, se necessário.
 
-1. **Fechar a arquitetura de identidade:** Supabase Auth por OTP de telefone; mapear contas existentes para UUIDs sem perder pedidos.
-2. **Proteger dados:** políticas RLS por usuário; papel administrativo verificado no banco; negar acesso anônimo às tabelas e RPCs sensíveis.
-3. **Proteger RPCs:** remover PIN em texto como autorização, fixar search_path vazio em SECURITY DEFINER, qualificar objetos e restringir EXECUTE.
-4. **Proteger o servidor Node:** autenticação, autorização por recurso, validação de entrada, rate limiting e headers de segurança antes de qualquer exposição externa.
-5. **Testar:** testes negativos e positivos para anon, usuário A, usuário B e administrador; verificar que usuário A nunca lê/edita dados de B.
-6. **Depois da segurança:** aprimorar UX, desempenho, acessibilidade, fluxo de pedido e PWA com testes de regressão.
+## Verificações realizadas
 
-## Critérios mínimos de aceite
+- Auditoria somente de leitura no projeto Supabase conectado: foram encontrados registros existentes em contas, pedidos, despesas e configurações. Nenhuma migração foi executada nesse projeto.
+- Documentação atual do Supabase consultada para o fluxo de autenticação; OTP não foi adotado por decisão explícita do usuário.
+- CI da primeira etapa executou `node --check`; os novos arquivos e alterações desta etapa ainda precisam passar pela validação automatizada antes da conclusão.
+- Não foram executados testes end-to-end em navegador nem testes SQL de integração na base secundária.
 
-- Cliente não consegue abrir conta, histórico, endereço ou favoritos de outra pessoa apenas informando o telefone.
-- Cliente não consegue alterar status nem excluir pedido de terceiros.
-- Usuário sem papel administrativo não consegue ler pedidos de toda a loja nem acessar dados financeiros.
-- RPCs administrativas não aceitam PIN padrão e têm proteção contra abuso.
-- Todas as tabelas expostas têm RLS e grants mínimos; testes verificam também operações negadas.
-- Nenhuma chave secreta/service_role fica no frontend.
+## Próximos critérios de aceite
 
-## Referências técnicas
+1. Aplicar os scripts somente em projeto Supabase secundário de homologação, após backup.
+2. Confirmar login com PIN correto, rejeição de PIN incorreto, bloqueio após cinco falhas, expiração e logout.
+3. Confirmar que chamadas administrativas sem token ou com token expirado são negadas.
+4. Confirmar que pedido, status, relatórios, despesas, custos e alertas continuam funcionando com token.
+5. Confirmar que nenhum registro anterior foi removido ou alterado pela migração.
+6. Manter documentada a limitação do cadastro de cliente sem OTP.
 
-- Supabase — Row Level Security: https://supabase.com/docs/guides/database/postgres/row-level-security
-- Supabase — Database Functions e search_path: https://supabase.com/docs/guides/database/functions
-- Supabase — Securing your data: https://supabase.com/docs/guides/database/secure-data
+## Segredos e chaves
 
-## Nota de segurança sobre a chave do frontend
-
-A chave `sb_publishable_...` encontrada em `js/cloud-config.js` é uma chave publicável, não uma chave secreta. Ela pode existir no cliente desde que RLS, grants e autorização das funções estejam corretamente configurados. Nunca inserir uma chave `service_role` ou `sb_secret_...` nesse arquivo.
-
-
-## Implementações já realizadas nesta branch
-
-- Servidor Node local: login administrativo dedicado, sessões aleatórias temporárias com expiração deslizante de 8 horas, limitação de cinco tentativas por IP com bloqueio temporário de 15 minutos e comparação de PIN em tempo constante.
-- PIN local: migração automática do PIN legado para hash scrypt na primeira autenticação correta; troca de PIN atualiza o hash.
-- Rotas locais administrativas: overview, finanças, despesas, custos, alteração de PIN, alteração de status e exclusão de pedidos exigem sessão.
-- Confirmação do cliente no servidor local: só permite marcar como concluído um pedido cujo telefone coincide com o telefone enviado na confirmação.
-- SQL: scripts consolidados e incrementais agora fixam `search_path` vazio nas funções SECURITY DEFINER; incluído script para aplicar a configuração em bancos já instalados.
-- Painel: ajustes de responsividade, alvos de toque e foco por teclado; cache PWA atualizado para v25.
-
-## Limitações ainda abertas
-
-- A branch agora contém OTP para clientes e painel do lojista, RPCs de cliente vinculadas a `auth.uid()`, verificação de `store_admins` nas operações administrativas e revogação dos grants públicos antigos na migração `auth_foundation.sql`. **Essas mudanças ainda não estão ativas no banco Supabase** até a migração ser aplicada e testada.
-- Os papéis `owner`, `manager` e `operator` são armazenados, mas ainda não têm permissões granulares diferentes; todo administrador ativo recebe o mesmo acesso.
-- A migração de autenticação ainda não foi executada no projeto Supabase e o fluxo OTP não foi validado com SMS real; não considerar produção pronta até passar pelos testes de homologação.
-- O servidor Node local continua destinado apenas ao uso local (bind em 127.0.0.1); não o publique em rede antes de proteger também cadastro, consulta e favoritos do cliente.
-- Não foi possível executar migrações no projeto Supabase nem validar notificações/SMS reais sem acesso ao ambiente de homologação/produção.
+A chave `anon`/publishable é própria para uso no frontend, desde que as funções e políticas estejam corretas. Nunca inserir `service_role` ou uma chave `sb_secret_...` no cliente.
