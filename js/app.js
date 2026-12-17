@@ -1655,6 +1655,26 @@
       const errBox = document.getElementById("cartFormError");
       errBox.classList.add("hidden");
 
+      if (S.getBackendMode() === "supabase") {
+        const checkoutPhone = S.normalizePhone(document.getElementById("coPhone").value);
+        const account = S.getCurrentAccount();
+        if (!account || !S.hasSupabaseSession() || account.phone !== checkoutPhone) {
+          if (account && account.phone !== checkoutPhone) {
+            document.getElementById("loginPhone").value = document.getElementById("coPhone").value;
+            openAuthModal("login");
+          } else {
+            document.getElementById("regName").value = document.getElementById("coName").value;
+            document.getElementById("regPhone").value = document.getElementById("coPhone").value;
+            document.getElementById("regAddress").value = document.getElementById("coAddress").value;
+            document.getElementById("regNeighborhood").value = document.getElementById("coNeighborhood").value;
+            openAuthModal("register");
+          }
+          errBox.textContent = "Confirme seu telefone por SMS para vincular este pedido à sua conta.";
+          errBox.classList.remove("hidden");
+          return;
+        }
+      }
+
       try {
         const order = await S.createOrder({
           customerName: document.getElementById("coName").value,
@@ -1980,6 +2000,13 @@
         e.preventDefault();
         const err = document.getElementById("inlineAuthErr");
         err.classList.add("hidden");
+        if (S.getBackendMode() === "supabase") {
+          document.getElementById("regName").value = document.getElementById("irName").value;
+          document.getElementById("regPhone").value = document.getElementById("irPhone").value;
+          document.getElementById("regAddress").value = document.getElementById("irAddress").value;
+          openAuthModal("register");
+          return;
+        }
         try {
           const res = await S.registerOrUpdateAccount({
             name: document.getElementById("irName").value,
@@ -1998,6 +2025,11 @@
         e.preventDefault();
         const err = document.getElementById("inlineAuthErr");
         err.classList.add("hidden");
+        if (S.getBackendMode() === "supabase") {
+          document.getElementById("loginPhone").value = document.getElementById("ilPhone").value;
+          openAuthModal("login");
+          return;
+        }
         try {
           const res = await S.loginByPhone(document.getElementById("ilPhone").value);
           showToast(`Olá, ${S.firstName(res.account.name)}! Pedidos carregados.`);
@@ -2375,21 +2407,53 @@
       btn.addEventListener("click", () => switchAuthTab(btn.dataset.authTab));
     });
 
+    const authOtpState = { register: null, login: null };
+
     document.getElementById("authRegisterForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       const err = document.getElementById("authModalError");
       err.classList.add("hidden");
+      const form = e.currentTarget;
+      const phone = S.normalizePhone(document.getElementById("regPhone").value);
+      const profile = {
+        name: document.getElementById("regName").value,
+        phone,
+        address: document.getElementById("regAddress").value,
+        neighborhood: document.getElementById("regNeighborhood").value
+      };
       try {
-        const res = await S.registerOrUpdateAccount({
-          name: document.getElementById("regName").value,
-          phone: document.getElementById("regPhone").value,
-          address: document.getElementById("regAddress").value,
-          neighborhood: document.getElementById("regNeighborhood").value
-        });
+        if (S.getBackendMode() === "supabase") {
+          const pending = authOtpState.register;
+          if (!pending || pending.phone !== phone) {
+            await S.startPhoneOtp(phone);
+            authOtpState.register = { phone, profile };
+            document.getElementById("regOtpGroup").classList.remove("hidden");
+            document.getElementById("regSubmitBtn").textContent = "Confirmar código e criar conta";
+            err.textContent = "Código enviado por SMS. Confira suas mensagens.";
+            err.classList.remove("hidden");
+            return;
+          }
+          const res = await S.completePhoneOtp(phone, document.getElementById("regOtpCode").value, profile);
+          authOtpState.register = null;
+          form.reset();
+          document.getElementById("regOtpGroup").classList.add("hidden");
+          document.getElementById("regSubmitBtn").textContent = "Enviar código SMS →";
+          closeAuthModal();
+          showToast(`Conta pronta, ${S.firstName(res.account.name)}!`);
+          renderCurrentRoute();
+          return;
+        }
+        const res = await S.registerOrUpdateAccount(profile);
         closeAuthModal();
         showToast(res.isExisting ? `Bem-vindo(a) de volta, ${S.firstName(res.account.name)}!` : `Conta criada para ${S.firstName(res.account.name)}!`);
         renderCurrentRoute();
       } catch (ex) {
+        if (S.getBackendMode() === "supabase" && authOtpState.register) {
+          authOtpState.register = null;
+          document.getElementById("regOtpCode").value = "";
+          document.getElementById("regOtpGroup").classList.add("hidden");
+          document.getElementById("regSubmitBtn").textContent = "Enviar código SMS →";
+        }
         err.textContent = ex.message;
         err.classList.remove("hidden");
       }
@@ -2399,12 +2463,41 @@
       e.preventDefault();
       const err = document.getElementById("authModalError");
       err.classList.add("hidden");
+      const form = e.currentTarget;
+      const phone = S.normalizePhone(document.getElementById("loginPhone").value);
       try {
-        const res = await S.loginByPhone(document.getElementById("loginPhone").value);
+        if (S.getBackendMode() === "supabase") {
+          const pending = authOtpState.login;
+          if (!pending || pending.phone !== phone) {
+            await S.startPhoneOtp(phone);
+            authOtpState.login = { phone };
+            document.getElementById("loginOtpGroup").classList.remove("hidden");
+            document.getElementById("loginSubmitBtn").textContent = "Confirmar código e entrar";
+            err.textContent = "Código enviado por SMS. Confira suas mensagens.";
+            err.classList.remove("hidden");
+            return;
+          }
+          const res = await S.completePhoneOtp(phone, document.getElementById("loginOtpCode").value, null);
+          authOtpState.login = null;
+          form.reset();
+          document.getElementById("loginOtpGroup").classList.add("hidden");
+          document.getElementById("loginSubmitBtn").textContent = "Enviar código SMS →";
+          closeAuthModal();
+          showToast(`Olá, ${S.firstName(res.account.name)}! Histórico carregado.`);
+          renderCurrentRoute();
+          return;
+        }
+        const res = await S.loginByPhone(phone);
         closeAuthModal();
         showToast(`Olá, ${S.firstName(res.account.name)}! Histórico carregado.`);
         renderCurrentRoute();
       } catch (ex) {
+        if (S.getBackendMode() === "supabase" && authOtpState.login) {
+          authOtpState.login = null;
+          document.getElementById("loginOtpCode").value = "";
+          document.getElementById("loginOtpGroup").classList.add("hidden");
+          document.getElementById("loginSubmitBtn").textContent = "Enviar código SMS →";
+        }
         err.textContent = ex.message;
         err.classList.remove("hidden");
       }

@@ -431,15 +431,16 @@
     const mode = S.getBackendMode();
 
     if (mode === "supabase") {
-      const data = await S.callCloudRpc("brisa_admin_overview", { p_pin: pin });
+      if (!S.hasSupabaseSession()) throw new Error("Entre com o código SMS do administrador.");
+      const data = await S.callCloudRpc("brisa_admin_overview", { p_pin: "" });
       if (!data || !data.authorized) {
         throw new Error(data?.error || "PIN do lojista incorreto.");
       }
-      state.pin = pin;
+      state.pin = "";
+      sessionStorage.removeItem(SESSION_PIN_KEY);
       state.unlocked = true;
       state.orders = Array.isArray(data.orders) ? data.orders : [];
       state.accounts = Array.isArray(data.accounts) ? data.accounts : [];
-      sessionStorage.setItem(SESSION_PIN_KEY, pin);
     } else if (mode === "local-server") {
       if (pin && !state.adminToken) {
         const loginRes = await fetch("/api/admin/login", {
@@ -486,7 +487,8 @@
       updateAlertsButtonUi();
     }
     refreshBtn.classList.remove("hidden");
-    pinBtn.classList.remove("hidden");
+    if (mode === "supabase") pinBtn.classList.add("hidden");
+    else pinBtn.classList.remove("hidden");
     lockBtn.classList.remove("hidden");
     if (A && A.getPrefs().wakeLock) {
       A.setWakeLock(true);
@@ -1830,6 +1832,8 @@
   // =========================================================================
   // Tela de Bloqueio (PIN)
   // =========================================================================
+  let adminOtpPending = null;
+
   function renderPinGate(errorMessage) {
     if (alertsBtn) alertsBtn.classList.add("hidden");
     refreshBtn.classList.add("hidden");
@@ -1844,6 +1848,7 @@
       A.setAppBadge(0);
     }
 
+    const supabaseMode = S.getBackendMode() === "supabase";
     mainEl.innerHTML = `
       <section class="sub-banner">
         <div class="container">
@@ -1855,18 +1860,28 @@
         <div class="container">
           <div class="auth-gate-card">
             <h2>Acesso Restrito</h2>
-            <p>Digite o PIN do lojista para gerenciar pedidos, consultar relatórios diários/semanais/mensais e controlar as despesas de insumos.</p>
+            <p>${supabaseMode ? "Informe o telefone autorizado da loja. Enviaremos um código SMS para validar sua identidade." : "Digite o PIN do lojista para gerenciar pedidos, consultar relatórios e controlar as despesas de insumos."}</p>
             ${errorMessage ? `<div class="form-error">${S.escapeHtml(errorMessage)}</div>` : ""}
             <form id="adminPinLoginForm" class="form-stack" style="text-align:left;">
-              <div class="field-group">
-                <label for="adminPinInput">PIN de acesso *</label>
-                <input type="password" id="adminPinInput" placeholder="Digite o PIN" autofocus required>
-              </div>
-              <button type="submit" class="btn btn-purple btn-full" style="margin-top:6px;">Entrar no Painel →</button>
+              ${supabaseMode ? `
+                <div class="field-group">
+                  <label for="adminPhoneInput">Telefone do administrador *</label>
+                  <input type="tel" id="adminPhoneInput" inputmode="tel" autocomplete="tel" placeholder="(84) 99999-9999" maxlength="16" required>
+                </div>
+                <div class="field-group hidden" id="adminOtpGroup">
+                  <label for="adminOtpCode">Código recebido por SMS *</label>
+                  <input type="text" id="adminOtpCode" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="Digite o código">
+                </div>
+                <button type="submit" class="btn btn-purple btn-full" id="adminOtpSubmitBtn" style="margin-top:6px;">Enviar código SMS →</button>
+              ` : `
+                <div class="field-group">
+                  <label for="adminPinInput">PIN de acesso *</label>
+                  <input type="password" id="adminPinInput" placeholder="Digite o PIN" autofocus required>
+                </div>
+                <button type="submit" class="btn btn-purple btn-full" style="margin-top:6px;">Entrar no Painel →</button>
+              `}
             </form>
-            <p style="font-size:0.78rem;color:var(--text-muted);margin-top:16px;margin-bottom:0;">
-              PIN inicial padrão: <strong>1234</strong> (você pode alterar após entrar).
-            </p>
+            ${supabaseMode ? "" : `<p style="font-size:0.78rem;color:var(--text-muted);margin-top:16px;margin-bottom:0;">PIN inicial padrão: <strong>1234</strong> (você pode alterar após entrar).</p>`}
           </div>
         </div>
       </section>
@@ -1875,10 +1890,25 @@
     document.getElementById("adminPinLoginForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       if (A) A.unlockAudio();
-      const val = document.getElementById("adminPinInput").value.trim();
       try {
+        if (S.getBackendMode() === "supabase") {
+          const phone = S.normalizePhone(document.getElementById("adminPhoneInput").value);
+          if (!adminOtpPending || adminOtpPending.phone !== phone) {
+            await S.startPhoneOtp(phone);
+            adminOtpPending = { phone };
+            document.getElementById("adminOtpGroup").classList.remove("hidden");
+            document.getElementById("adminOtpSubmitBtn").textContent = "Confirmar código e entrar";
+            return;
+          }
+          await S.completeAdminPhoneOtp(phone, document.getElementById("adminOtpCode").value);
+          adminOtpPending = null;
+          await fetchAdminData("", false);
+          return;
+        }
+        const val = document.getElementById("adminPinInput").value.trim();
         await fetchAdminData(val, false);
       } catch (err) {
+        adminOtpPending = null;
         renderPinGate(err.message);
       }
     });
@@ -3507,6 +3537,7 @@
   lockBtn.addEventListener("click", () => {
     sessionStorage.removeItem(SESSION_PIN_KEY);
     sessionStorage.removeItem(SESSION_TOKEN_KEY);
+    if (S.getBackendMode() === "supabase") S.logout();
     state.adminToken = "";
     state.pin = "";
     state.unlocked = false;

@@ -371,7 +371,8 @@ declare
   v_accounts jsonb;
 begin
   select admin_pin into v_pin from public.store_settings where id = 1;
-  if coalesce(p_pin, '') <> coalesce(v_pin, '1234') then
+  if (auth.uid() is not null and not public.brisa_is_store_admin())
+     or (auth.uid() is null and coalesce(p_pin, '') <> coalesce(v_pin, '1234')) then
     return jsonb_build_object('authorized', false, 'error', 'PIN do lojista incorreto.');
   end if;
 
@@ -409,7 +410,8 @@ declare
   v_order public.orders;
 begin
   select admin_pin into v_pin from public.store_settings where id = 1;
-  if coalesce(p_pin, '') <> coalesce(v_pin, '1234') then
+  if (auth.uid() is not null and not public.brisa_is_store_admin())
+     or (auth.uid() is null and coalesce(p_pin, '') <> coalesce(v_pin, '1234')) then
     return jsonb_build_object('ok', false, 'error', 'PIN do lojista incorreto.');
   end if;
 
@@ -444,7 +446,8 @@ declare
   v_pin text;
 begin
   select admin_pin into v_pin from public.store_settings where id = 1;
-  if coalesce(p_pin, '') <> coalesce(v_pin, '1234') then
+  if (auth.uid() is not null and not public.brisa_is_store_admin())
+     or (auth.uid() is null and coalesce(p_pin, '') <> coalesce(v_pin, '1234')) then
     return jsonb_build_object('ok', false, 'error', 'PIN do lojista incorreto.');
   end if;
 
@@ -484,15 +487,18 @@ end;
 $$;
 
 -- Permissões de execução para o cliente público (anon) do aplicativo web
-grant execute on function public.brisa_register_account(text, text, text, text, text, jsonb) to anon, authenticated;
-grant execute on function public.brisa_get_account(text) to anon, authenticated;
-grant execute on function public.brisa_update_favorites(text, jsonb) to anon, authenticated;
-grant execute on function public.brisa_create_order(text, text, text, text, text, text, text, text, text, boolean, jsonb, numeric) to anon, authenticated;
-grant execute on function public.brisa_customer_mark_received(text, text) to anon, authenticated;
-grant execute on function public.brisa_admin_overview(text) to anon, authenticated;
-grant execute on function public.brisa_admin_update_order_status(text, text, text) to anon, authenticated;
-grant execute on function public.brisa_admin_delete_order(text, text) to anon, authenticated;
-grant execute on function public.brisa_admin_change_pin(text, text) to anon, authenticated;
+revoke execute on function public.brisa_register_account(text, text, text, text, text, jsonb) from public, anon, authenticated;
+revoke execute on function public.brisa_get_account(text) from public, anon, authenticated;
+revoke execute on function public.brisa_update_favorites(text, jsonb) from public, anon, authenticated;
+revoke execute on function public.brisa_create_order(text, text, text, text, text, text, text, text, text, boolean, jsonb, numeric) from public, anon, authenticated;
+revoke execute on function public.brisa_customer_mark_received(text, text) from public, anon, authenticated;
+revoke execute on function public.brisa_admin_overview(text) from public, anon;
+grant execute on function public.brisa_admin_overview(text) to authenticated;
+revoke execute on function public.brisa_admin_update_order_status(text, text, text) from public, anon;
+grant execute on function public.brisa_admin_update_order_status(text, text, text) to authenticated;
+revoke execute on function public.brisa_admin_delete_order(text, text) from public, anon;
+grant execute on function public.brisa_admin_delete_order(text, text) to authenticated;
+revoke execute on function public.brisa_admin_change_pin(text, text) from public, anon, authenticated;
 
 -- ============================================================================
 -- Módulo Financeiro: Despesas de Insumos & Custos da Ficha Técnica
@@ -564,7 +570,8 @@ declare
   v_costs jsonb;
 begin
   select admin_pin into v_pin from public.store_settings where id = 1;
-  if coalesce(p_pin, '') <> coalesce(v_pin, '1234') then
+  if (auth.uid() is not null and not public.brisa_is_store_admin())
+     or (auth.uid() is null and coalesce(p_pin, '') <> coalesce(v_pin, '1234')) then
     return jsonb_build_object('authorized', false, 'error', 'PIN do lojista incorreto.');
   end if;
 
@@ -594,7 +601,8 @@ declare
   v_row public.supply_expenses;
 begin
   select admin_pin into v_pin from public.store_settings where id = 1;
-  if coalesce(p_pin, '') <> coalesce(v_pin, '1234') then
+  if (auth.uid() is not null and not public.brisa_is_store_admin())
+     or (auth.uid() is null and coalesce(p_pin, '') <> coalesce(v_pin, '1234')) then
     return jsonb_build_object('ok', false, 'error', 'PIN do lojista incorreto.');
   end if;
 
@@ -649,7 +657,8 @@ declare
   v_pin text;
 begin
   select admin_pin into v_pin from public.store_settings where id = 1;
-  if coalesce(p_pin, '') <> coalesce(v_pin, '1234') then
+  if (auth.uid() is not null and not public.brisa_is_store_admin())
+     or (auth.uid() is null and coalesce(p_pin, '') <> coalesce(v_pin, '1234')) then
     return jsonb_build_object('ok', false, 'error', 'PIN do lojista incorreto.');
   end if;
 
@@ -668,7 +677,8 @@ declare
   v_pin text;
 begin
   select admin_pin into v_pin from public.store_settings where id = 1;
-  if coalesce(p_pin, '') <> coalesce(v_pin, '1234') then
+  if (auth.uid() is not null and not public.brisa_is_store_admin())
+     or (auth.uid() is null and coalesce(p_pin, '') <> coalesce(v_pin, '1234')) then
     return jsonb_build_object('ok', false, 'error', 'PIN do lojista incorreto.');
   end if;
 
@@ -682,10 +692,14 @@ begin
 end;
 $$;
 
-grant execute on function public.brisa_admin_get_finance(text) to anon, authenticated;
-grant execute on function public.brisa_admin_save_expense(text, jsonb) to anon, authenticated;
-grant execute on function public.brisa_admin_delete_expense(text, text) to anon, authenticated;
-grant execute on function public.brisa_admin_save_supply_costs(text, jsonb) to anon, authenticated;
+revoke execute on function public.brisa_admin_get_finance(text) from public, anon;
+grant execute on function public.brisa_admin_get_finance(text) to authenticated;
+revoke execute on function public.brisa_admin_save_expense(text, jsonb) from public, anon;
+grant execute on function public.brisa_admin_save_expense(text, jsonb) to authenticated;
+revoke execute on function public.brisa_admin_delete_expense(text, text) from public, anon;
+grant execute on function public.brisa_admin_delete_expense(text, text) to authenticated;
+revoke execute on function public.brisa_admin_save_supply_costs(text, jsonb) from public, anon;
+grant execute on function public.brisa_admin_save_supply_costs(text, jsonb) to authenticated;
 
 -- ============================================================================
 -- Brisa do Sol Açaí — Alertas Instantâneos no Celular (Telegram Bot + ntfy)
@@ -917,7 +931,8 @@ declare
   v_cfg public.store_settings;
 begin
   select * into v_cfg from public.store_settings where id = 1;
-  if coalesce(p_pin, '') <> coalesce(v_cfg.admin_pin, '1234') then
+  if (auth.uid() is not null and not public.brisa_is_store_admin())
+     or (auth.uid() is null and coalesce(p_pin, '') <> coalesce(v_cfg.admin_pin, '1234')) then
     return jsonb_build_object('authorized', false, 'error', 'PIN do lojista incorreto.');
   end if;
 
@@ -951,7 +966,8 @@ declare
   v_cfg public.store_settings;
 begin
   select * into v_cfg from public.store_settings where id = 1;
-  if coalesce(p_pin, '') <> coalesce(v_cfg.admin_pin, '1234') then
+  if (auth.uid() is not null and not public.brisa_is_store_admin())
+     or (auth.uid() is null and coalesce(p_pin, '') <> coalesce(v_cfg.admin_pin, '1234')) then
     return jsonb_build_object('ok', false, 'error', 'PIN do lojista incorreto.');
   end if;
 
@@ -985,7 +1001,8 @@ declare
   v_res jsonb;
 begin
   select * into v_cfg from public.store_settings where id = 1;
-  if coalesce(p_pin, '') <> coalesce(v_cfg.admin_pin, '1234') then
+  if (auth.uid() is not null and not public.brisa_is_store_admin())
+     or (auth.uid() is null and coalesce(p_pin, '') <> coalesce(v_cfg.admin_pin, '1234')) then
     return jsonb_build_object('ok', false, 'error', 'PIN do lojista incorreto.');
   end if;
 
@@ -1011,6 +1028,9 @@ begin
 end;
 $$;
 
-grant execute on function public.brisa_admin_get_alert_config(text) to anon, authenticated;
-grant execute on function public.brisa_admin_save_alert_config(text, text, text, text, text) to anon, authenticated;
-grant execute on function public.brisa_admin_test_alert(text, text, integer) to anon, authenticated;
+revoke execute on function public.brisa_admin_get_alert_config(text) from public, anon;
+grant execute on function public.brisa_admin_get_alert_config(text) to authenticated;
+revoke execute on function public.brisa_admin_save_alert_config(text, text, text, text, text) from public, anon;
+grant execute on function public.brisa_admin_save_alert_config(text, text, text, text, text) to authenticated;
+revoke execute on function public.brisa_admin_test_alert(text, text, integer) from public, anon;
+grant execute on function public.brisa_admin_test_alert(text, text, integer) to authenticated;
