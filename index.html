@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Brisa do Sol Açaí — Seu açaí, do seu jeito!</title>
+  <meta name="description" content="Peça Brisa do Sol Açaí: monte seu açaí do seu jeito, conheça a linha premium e peça pelo celular para retirada ou delivery.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Brisa do Sol Açaí — Seu açaí, do seu jeito!">
+  <meta property="og:description" content="Monte seu açaí favorito e faça seu pedido pelo celular.">
+  <meta property="og:image" content="assets/images/hero-acai-splash.jpg">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#683292">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Brisa do Sol">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/png" href="assets/images/icon-192.png">
+  <link rel="apple-touch-icon" href="assets/images/icon-192.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&family=Berkshire+Swash&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <a class="skip-link" href="#appMain">Pular para o conteúdo</a>
+  <!-- Top App Bar -->
+  <header class="app-topbar" id="appTopbar">
+    <div class="container topbar-inner">
+      <a href="#inicio" class="brand-logo" aria-label="Brisa do Sol Açaí — Início">
+        <img src="assets/images/icon-192.png" alt="Logo Brisa do Sol Açaí" class="brand-logo-img" width="38" height="38">
+        <span class="brand-wordmark">
+          <span class="brand-title"><span class="brand-pink">Brisa</span><span class="brand-purple">doSol</span></span>
+          <small class="brand-sub">Seu açaí, do seu jeito!</small>
+        </span>
+      </a>
+
+      <!-- Abas Desktop -->
+      <nav class="app-nav-pills" aria-label="Navegação do aplicativo">
+        <a href="#inicio" class="app-nav-link" data-nav="inicio">Início</a>
+        <a href="#cardapio" class="app-nav-link" data-nav="cardapio">Cardápio</a>
+        <a href="#montar" class="app-nav-link" data-nav="montar">Montar Açaí</a>
+        <a href="#premium" class="app-nav-link" data-nav="premium">Linha Premium</a>
+        <a href="#pedidos" class="app-nav-link" data-nav="pedidos">
+          <span>Meus Pedidos</span>
+          <span class="nav-order-pill hidden" id="navOrdersCount">0</span>
+        </a>
+      </nav>
+
+      <!-- Ações: Baixar App, Busca, Sacola e Mini Conta -->
+      <div class="topbar-actions">
+        <button type="button" class="install-top-btn" id="topInstallAppBtn" aria-label="Baixar aplicativo no celular" title="Baixar App no Celular">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg>
+          <span>Baixar App</span>
+        </button>
+
+        <button type="button" class="icon-btn" id="openSearchBtn" aria-label="Buscar produtos">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        </button>
+
+        <button type="button" class="icon-btn" id="openCartDrawerBtn" aria-label="Abrir sacola">
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
+          <span class="bag-badge" id="topCartBadge">0</span>
+        </button>
+
+        <div class="account-menu-wrap" id="accountMenuWrap">
+          <button type="button" class="account-pill-btn guest" id="accountTriggerBtn">Entrar</button>
+          <div class="account-dropdown" id="accountDropdown" role="menu"></div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Conteúdo Dinâmico das Telas do App -->
+  <main id="appMain" tabindex="-1"></main>
+
+  <!-- Rodapé Compacto Roxo -->
+  <footer class="app-footer">
+    <div class="container">
+      <div class="footer-row">
+        <div>
+          <span class="brand-title"><span class="brand-pink">Brisa</span><span class="brand-white">doSol</span></span>
+          <p style="font-size:0.84rem; color:rgba(255,255,255,0.85); margin-top:4px;">Seu açaí, do seu jeito! • Exclusivo para Retirada ou Delivery</p>
+        </div>
+        <div class="footer-links-inline">
+          <a href="#inicio">Início</a>
+          <a href="#cardapio">Cardápio</a>
+          <a href="#montar">Brisa Supremo</a>
+          <a href="#premium">Linha Premium</a>
+          <a href="#pedidos">Meus Pedidos</a>
+          <a href="#conta">Minha Conta</a>
+          <a href="#baixar-app" id="footerInstallAppLink">📲 Baixar App</a>
+          <a href="lojista.html">Painel do Lojista</a>
+        </div>
+      </div>
+      <div class="footer-copy">
+        <span>Pix &amp; WhatsApp: <a href="https://wa.me/5584994527534" target="_blank" rel="noopener" style="color:#ffd37a;font-weight:700;">(84) 99452-7534</a> • Instagram: <a href="https://instagram.com/brisadosolacai" target="_blank" rel="noopener" style="color:#ffd37a;font-weight:700;">@brisadosolacai</a></span>
+        <span>© Brisa do Sol Açaí • Acréscimo de qualquer ingrediente: R$ 2,00</span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Barra de Navegação Inferior Fixa (App Mobile) -->
+  <nav class="mobile-bottom-nav" aria-label="Menu inferior do aplicativo">
+    <a href="#inicio" class="bottom-tab" data-nav="inicio">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+      <span>Início</span>
+    </a>
+    <a href="#cardapio" class="bottom-tab" data-nav="cardapio">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+      <span>Cardápio</span>
+    </a>
+    <a href="#montar" class="bottom-tab" data-nav="montar">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+      <span>Montar</span>
+    </a>
+    <a href="#pedidos" class="bottom-tab" data-nav="pedidos">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>
+      <span>Pedidos</span>
+      <span class="bottom-tab-dot hidden" id="mobileOrdersBadge">0</span>
+    </a>
+    <a href="#conta" class="bottom-tab" data-nav="conta">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+      <span id="mobileAccountLabel">Conta</span>
+    </a>
+  </nav>
+
+  <!-- Backdrop Compartilhado -->
+  <div class="floating-backdrop" id="floatingBackdrop"></div>
+
+  <!-- Aba Flutuante Lateral: Sacola Rápida -->
+  <aside class="floating-cart-drawer" id="floatingCartDrawer" aria-label="Sacola de compras">
+    <div class="drawer-head">
+      <div>
+        <h3>Sua Sacola</h3>
+        <span id="drawerCountLabel">0 itens</span>
+      </div>
+      <button type="button" class="close-circle-btn" id="closeCartDrawerBtn" aria-label="Fechar sacola">×</button>
+    </div>
+    <div class="drawer-body" id="drawerBody"></div>
+    <div class="drawer-footer hidden" id="drawerFooter">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+        <span style="font-weight:600;">Subtotal</span>
+        <strong id="drawerSubtotal" style="font-size:1.25rem;color:var(--purple);">R$ 0,00</strong>
+      </div>
+      <p style="font-size:0.78rem;color:var(--text-muted);margin-bottom:12px;">Seu pedido fica salvo na sua conta ao finalizar.</p>
+      <a href="#carrinho" class="btn btn-pink btn-full" id="drawerGoCartBtn">Ir para o Carrinho →</a>
+    </div>
+  </aside>
+
+  <!-- Modal Flutuante: Busca Rápida -->
+  <div class="modal-overlay hidden" id="searchModal" role="dialog" aria-modal="true" aria-label="Buscar produtos">
+    <div class="search-modal-card">
+      <div class="search-modal-head">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#683292" stroke-width="2.2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        <input type="search" id="globalSearchInput" placeholder="Buscar Brisa Supremo, Garrafa, Copo Trufado, Ferrero, Pistache, Milk-Shake..." autocomplete="off">
+        <button type="button" class="close-circle-btn" id="closeSearchModalBtn" aria-label="Fechar busca">×</button>
+      </div>
+      <div class="search-results-list" id="globalSearchResults"></div>
+    </div>
+  </div>
+
+  <!-- Modal Flutuante: Cadastro / Login Rápido (Nome + Telefone) -->
+  <div class="modal-overlay hidden" id="authModal" role="dialog" aria-modal="true" aria-labelledby="authModalTitle">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div>
+          <h3 id="authModalTitle">Minha Conta Rápida</h3>
+          <p>Cadastre seu nome e telefone para registrar e repetir seus pedidos.</p>
+        </div>
+        <button type="button" class="close-circle-btn" id="closeAuthModalBtn" aria-label="Fechar">×</button>
+      </div>
+
+      <div class="auth-tabs" role="tablist">
+        <button type="button" class="active" data-auth-tab="register">Criar Conta</button>
+        <button type="button" data-auth-tab="login">Já tenho conta</button>
+      </div>
+
+      <div class="form-error hidden" id="authModalError"></div>
+
+      <form id="authRegisterForm" class="form-stack">
+        <div class="field-group">
+          <label for="regName">Nome completo *</label>
+          <input type="text" id="regName" placeholder="Ex: Ana Paula Silva" required>
+        </div>
+        <div class="field-group">
+          <label for="regPhone">Telefone / WhatsApp com DDD *</label>
+          <input type="tel" id="regPhone" placeholder="(84) 99999-9999" maxlength="16" required>
+        </div>
+        <div class="field-group">
+          <label for="regAddress">Endereço padrão para Delivery (opcional)</label>
+          <input type="text" id="regAddress" placeholder="Rua, número e complemento">
+        </div>
+        <div class="field-group">
+          <label for="regNeighborhood">Bairro (opcional)</label>
+          <input type="text" id="regNeighborhood" placeholder="Ex: Centro">
+        </div>
+        <button type="submit" class="btn btn-pink btn-full" style="margin-top:6px;">Salvar Conta e Entrar →</button>
+      </form>
+
+      <form id="authLoginForm" class="form-stack hidden">
+        <div class="field-group">
+          <label for="loginPhone">Digite seu telefone cadastrado *</label>
+          <input type="tel" id="loginPhone" placeholder="(84) 99999-9999" maxlength="16" required>
+        </div>
+        <p style="font-size:0.82rem;color:var(--text-muted);">Vamos localizar sua conta e carregar automaticamente todos os seus pedidos anteriores.</p>
+        <button type="submit" class="btn btn-purple btn-full" style="margin-top:6px;">Acessar Minha Conta →</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Flutuante: Comprovante do Pedido Registrado -->
+  <div class="modal-overlay hidden" id="receiptModal" role="dialog" aria-modal="true" aria-labelledby="receiptTitle">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div>
+          <h3 id="receiptTitle">Pedido Registrado!</h3>
+          <p id="receiptSubtitle">Salvo no histórico da sua conta.</p>
+        </div>
+        <button type="button" class="close-circle-btn" id="closeReceiptModalBtn" aria-label="Fechar">×</button>
+      </div>
+      <div id="receiptContent"></div>
+    </div>
+  </div>
+
+  <!-- Modal Flutuante: Confirmação de Extra (+ R$ 2,00) -->
+  <div class="modal-overlay hidden" id="extraModal" role="dialog" aria-modal="true">
+    <div class="modal-card" style="max-width:420px;text-align:center;border-top-color:var(--pink);">
+      <h3 style="font-family:var(--font-display);font-size:1.6rem;font-weight:400;margin-bottom:10px;">Ingrediente Adicional</h3>
+      <p id="extraModalMsg" style="color:var(--text-body);font-size:0.93rem;margin-bottom:22px;"></p>
+      <div style="display:flex;justify-content:center;gap:10px;">
+        <button type="button" class="btn btn-soft" id="extraCancelBtn">Cancelar</button>
+        <button type="button" class="btn btn-pink" id="extraConfirmBtn">Adicionar (+ R$ 2,00)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Flutuante: Instalar / Baixar App no Celular (PWA) -->
+  <div class="modal-overlay hidden" id="installAppModal" role="dialog" aria-modal="true" aria-labelledby="installAppTitle">
+    <div class="modal-card" style="max-width:460px;border-top-color:var(--purple);">
+      <div class="modal-head">
+        <div>
+          <h3 id="installAppTitle">📲 Baixar App no Celular</h3>
+          <p>Tenha o ícone da Brisa do Sol Açaí direto na tela inicial — leve, grátis e rápido!</p>
+        </div>
+        <button type="button" class="close-circle-btn" id="closeInstallModalBtn" aria-label="Fechar">×</button>
+      </div>
+      <div id="installAppModalBody"></div>
+    </div>
+  </div>
+
+  <div class="brisa-toast" id="brisaToast" role="status" aria-live="polite"></div>
+
+  <script src="js/api-config.js"></script>
+  <script src="js/cloud-config.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/order-alerts.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/app.js"></script>
+  <script>
+    if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,32 @@
+{
+  "name": "Brisa do Sol Açaí — App de Pedidos",
+  "short_name": "Brisa do Sol",
+  "description": "Seu açaí, do seu jeito! Monte seu Brisa Supremo, peça Copo Trufado 400 ml ou Milk-Shake com Chantilly e acompanhe seus pedidos.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#FFFFFF",
+  "theme_color": "#683292",
+  "lang": "pt-BR",
+  "icons": [
+    {
+      "src": "assets/images/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "assets/images/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "assets/images/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Painel do Lojista | Brisa do Sol Açaí</title>
+  <meta name="theme-color" content="#683292">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Lojista Brisa">
+  <link rel="manifest" href="manifest-lojista.json">
+  <link rel="icon" type="image/png" href="assets/images/icon-192.png">
+  <link rel="apple-touch-icon" href="assets/images/icon-192.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&family=Berkshire+Swash&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body class="admin-body">
+  <a class="skip-link" href="#adminMain">Pular para o conteúdo</a>
+  <header class="app-topbar admin-topbar">
+    <div class="container topbar-inner">
+      <a href="lojista.html" class="brand-logo" aria-label="Painel do Lojista — Brisa do Sol Açaí">
+        <img src="assets/images/icon-192.png" alt="Logo Brisa do Sol Açaí" class="brand-logo-img" width="38" height="38">
+        <span class="brand-wordmark">
+          <span class="brand-title"><span class="brand-pink">Brisa</span><span class="brand-purple">doSol</span></span>
+          <small class="brand-sub">Painel do Lojista</small>
+        </span>
+      </a>
+
+      <div class="topbar-actions" id="adminTopActions">
+        <span class="sync-badge local" id="adminSyncBadge" style="margin-bottom:0;">● Carregando</span>
+        <button type="button" class="btn btn-pink btn-sm hidden" id="adminAlertsBtn">🔔 Alertas</button>
+        <a href="index.html" class="btn btn-soft btn-sm">Ver App do Cliente ↗</a>
+        <button type="button" class="btn btn-purple-outline btn-sm hidden" id="adminRefreshBtn">↻ Atualizar</button>
+        <button type="button" class="btn btn-soft btn-sm hidden" id="adminPinBtn">🔑 PIN</button>
+        <button type="button" class="btn btn-danger-soft btn-sm hidden" id="adminLockBtn">Bloquear</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="adminMain" tabindex="-1" style="flex:1;"></main>
+
+  <footer class="app-footer">
+    <div class="container">
+      <div class="footer-copy" style="padding-top:0;">
+        <span><strong>Painel do Lojista</strong> — Brisa do Sol Açaí (Seu açaí, do seu jeito!)</span>
+        <span><a href="index.html" style="color:#ffd37a;font-weight:700;">← Voltar para o App de Pedidos</a></span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Modal Alterar PIN -->
+  <div class="modal-overlay hidden" id="pinModal" role="dialog" aria-modal="true" aria-labelledby="pinModalTitle">
+    <div class="modal-card" style="max-width:420px;">
+      <div class="modal-head">
+        <div>
+          <h3 id="pinModalTitle">Alterar PIN do Lojista</h3>
+          <p>Proteja o acesso ao painel de pedidos e clientes.</p>
+        </div>
+        <button type="button" class="close-circle-btn" id="closePinModalBtn" aria-label="Fechar">×</button>
+      </div>
+      <div class="form-error hidden" id="pinFormError"></div>
+      <form id="changePinForm" class="form-stack">
+        <div class="field-group">
+          <label for="currentPinInput">PIN atual *</label>
+          <input type="password" id="currentPinInput" placeholder="Ex: 1234" required>
+        </div>
+        <div class="field-group">
+          <label for="newPinInput">Novo PIN (4 a 12 caracteres) *</label>
+          <input type="password" id="newPinInput" placeholder="Digite o novo PIN" minlength="4" maxlength="12" required>
+        </div>
+        <button type="submit" class="btn btn-pink btn-full" style="margin-top:6px;">Salvar Novo PIN</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Confirmar Exclusão -->
+  <div class="modal-overlay hidden" id="deleteOrderModal" role="dialog" aria-modal="true">
+    <div class="modal-card" style="max-width:420px;text-align:center;border-top-color:var(--danger);">
+      <h3 style="font-family:var(--font-display);font-size:1.6rem;font-weight:400;margin-bottom:10px;">Excluir Pedido?</h3>
+      <p id="deleteOrderText" style="color:var(--text-body);font-size:0.92rem;margin-bottom:22px;"></p>
+      <div style="display:flex;justify-content:center;gap:10px;">
+        <button type="button" class="btn btn-soft" id="cancelDeleteOrderBtn">Cancelar</button>
+        <button type="button" class="btn btn-danger-soft" id="confirmDeleteOrderBtn" style="background:var(--danger);color:#fff;">Sim, excluir</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Confirmar Exclusão de Despesa -->
+  <div class="modal-overlay hidden" id="deleteExpenseModal" role="dialog" aria-modal="true">
+    <div class="modal-card" style="max-width:420px;text-align:center;border-top-color:var(--danger);">
+      <h3 style="font-family:var(--font-display);font-size:1.6rem;font-weight:400;margin-bottom:10px;">Excluir Despesa?</h3>
+      <p id="deleteExpenseText" style="color:var(--text-body);font-size:0.92rem;margin-bottom:22px;"></p>
+      <div style="display:flex;justify-content:center;gap:10px;">
+        <button type="button" class="btn btn-soft" id="cancelDeleteExpenseBtn">Cancelar</button>
+        <button type="button" class="btn btn-danger-soft" id="confirmDeleteExpenseBtn" style="background:var(--danger);color:#fff;">Sim, excluir</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Overlay Chamativo em Tela Cheia: Novo Pedido Chegou! -->
+  <div class="urgent-order-overlay hidden" id="newOrderAlertOverlay" role="alertdialog" aria-modal="true" aria-labelledby="urgentAlertTitle">
+    <div class="urgent-order-card" id="newOrderAlertBody"></div>
+  </div>
+
+  <!-- Modal Central de Alertas Chamativos no Celular -->
+  <div class="modal-overlay hidden" id="alertSettingsModal" role="dialog" aria-modal="true" aria-labelledby="alertSettingsTitle">
+    <div class="modal-card alert-settings-modal-card">
+      <div class="modal-head">
+        <div>
+          <h3 id="alertSettingsTitle">🔔 Alertas Chamativos no Celular</h3>
+          <p>Receba sirene, vibração, tela piscante e push urgente mesmo com a tela bloqueada.</p>
+        </div>
+        <button type="button" class="close-circle-btn" id="closeAlertSettingsBtn" aria-label="Fechar">×</button>
+      </div>
+      <div id="alertSettingsContent"></div>
+    </div>
+  </div>
+
+  <div class="brisa-toast" id="brisaToast" role="status" aria-live="polite"></div>
+
+  <script src="js/api-config.js"></script>
+  <script src="js/cloud-config.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/finance-catalog.js"></script>
+  <script src="js/order-alerts.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/lojista.js"></script>
+  <script>
+    if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    }
+  </script>
+</body>
+</html>
