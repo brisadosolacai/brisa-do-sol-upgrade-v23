@@ -8,7 +8,6 @@
 window.BRISA_STORAGE = (function () {
   const DB_KEY = "brisa_app_local_db_v1";
   const SESSION_KEY = "brisa_app_session_phone_v1";
-  const AUTH_SESSION_KEY = "brisa_supabase_auth_session_v1";
   const CART_KEY = "brisa_app_cart_v1";
   const GUEST_FAV_KEY = "brisa_app_guest_fav_v1";
   const SYNC_CHANNEL_NAME = "brisa_live_sync_v1";
@@ -71,100 +70,12 @@ window.BRISA_STORAGE = (function () {
     return "device";
   }
 
-  function readAuthSession() {
-    try { return JSON.parse(localStorage.getItem(AUTH_SESSION_KEY) || "null"); }
-    catch { return null; }
-  }
-
-  function saveAuthSession(session) {
-    const value = {
-      access_token: session.access_token,
-      refresh_token: session.refresh_token,
-      expires_at: Date.now() + Math.max(60, Number(session.expires_in || 3600)) * 1000,
-      token_type: session.token_type || "bearer"
-    };
-    localStorage.setItem(AUTH_SESSION_KEY, JSON.stringify(value));
-    return value;
-  }
-
-  function clearAuthSession() {
-    localStorage.removeItem(AUTH_SESSION_KEY);
-  }
-
-  async function supabaseAuthRequest(path, body) {
+  async function callCloudRpc(fnName, params = {}) {
     const cfg = getCloudConfig();
     if (!cfg) throw new Error("Nuvem Supabase não configurada.");
     const headers = { "Content-Type": "application/json", apikey: cfg.key };
+    // Fluxo PIN/WhatsApp usa somente a chave pública anon; não reaproveita sessões OTP antigas.
     if (cfg.key.startsWith("eyJ")) headers.Authorization = `Bearer ${cfg.key}`;
-    const res = await fetch(`${cfg.url}${path}`, {
-      method: "POST", cache: "no-store", headers, body: JSON.stringify(body)
-    });
-    const raw = await res.text();
-    let data = {};
-    try { data = raw ? JSON.parse(raw) : {}; } catch {}
-    if (!res.ok) {
-      throw new Error(data.msg || data.message || data.error_description || data.error || "Falha na autenticação por SMS.");
-    }
-    return data;
-  }
-
-  async function refreshSupabaseSession() {
-    const current = readAuthSession();
-    if (!current?.refresh_token) throw new Error("Sua sessão expirou. Solicite um novo código SMS.");
-    const data = await supabaseAuthRequest("/auth/v1/token?grant_type=refresh_token", {
-      refresh_token: current.refresh_token
-    });
-    return saveAuthSession(data);
-  }
-
-  async function getValidAccessToken() {
-    const current = readAuthSession();
-    if (!current?.access_token) return "";
-    if (Number(current.expires_at || 0) < Date.now() + 60000) {
-      return (await refreshSupabaseSession()).access_token;
-    }
-    return current.access_token;
-  }
-
-  async function startPhoneOtp(phone) {
-    const cleanPhone = normalizePhone(phone);
-    if (cleanPhone.length < 10) throw new Error("Digite um telefone válido com DDD.");
-    await supabaseAuthRequest("/auth/v1/otp", {
-      phone: `+55${cleanPhone}`,
-      create_user: true
-    });
-    return { sent: true };
-  }
-
-  async function completeAdminPhoneOtp(phone, code) {
-    const cleanPhone = normalizePhone(phone);
-    const cleanCode = String(code || "").replace(/\D/g, "");
-    if (cleanPhone.length < 10) throw new Error("Telefone inválido.");
-    if (cleanCode.length < 4 || cleanCode.length > 8) throw new Error("Digite o código recebido por SMS.");
-    const session = await supabaseAuthRequest("/auth/v1/verify", {
-      phone: `+55${cleanPhone}`, token: cleanCode, type: "sms"
-    });
-    if (!session.access_token || !session.refresh_token) {
-      throw new Error("O Supabase não retornou uma sessão válida após confirmar o SMS.");
-    }
-    saveAuthSession(session);
-    const authorized = await callCloudRpc("brisa_is_store_admin", {});
-    if (authorized !== true) {
-      clearAuthSession();
-      throw new Error("Este telefone não está autorizado como administrador da loja.");
-    }
-    return { authorized: true };
-  }
-
-  async function callCloudRpc(fnName, params = {}, publicOnly = false) {
-    const cfg = getCloudConfig();
-    if (!cfg) throw new Error("Nuvem Supabase não configurada.");
-    const headers = { "Content-Type": "application/json", apikey: cfg.key };
-    if (!publicOnly) {
-      const accessToken = await getValidAccessToken();
-      if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
-      else if (cfg.key.startsWith("eyJ")) headers.Authorization = `Bearer ${cfg.key}`;
-    }
 
     const res = await fetch(`${cfg.url}/rest/v1/rpc/${encodeURIComponent(fnName)}`, {
       method: "POST", cache: "no-store", headers, body: JSON.stringify(params)
@@ -173,10 +84,6 @@ window.BRISA_STORAGE = (function () {
     let data = {};
     try { data = raw ? JSON.parse(raw) : {}; } catch {}
     if (!res.ok) {
-      if (res.status === 401 && readAuthSession()?.access_token) {
-        clearAuthSession();
-        throw new Error("A sessão expirou. Entre novamente com seu WhatsApp.");
-      }
       throw new Error(data.message || data.error || data.hint || "Erro ao comunicar com o banco em nuvem.");
     }
     return data;
@@ -199,16 +106,28 @@ window.BRISA_STORAGE = (function () {
       .replace(/\x27/g, "&#39;");
   }
 
+  // Aceita telefone nacional, com +55/55, com espaços, parênteses, hífen
+  // e prefixo de discagem nacional 0. A API sempre recebe +55 + DDD + número.
   function normalizePhone(raw) {
-    return String(raw || "").replace(/\D/g, "").slice(0, 11);
+    let digits = String(raw || "").replace(/\D/g, "");
+    if (digits.startsWith("0055") && (digits.length === 14 || digits.length === 15)) {
+      digits = digits.slice(4);
+    } else if (digits.startsWith("55") && (digits.length === 12 || digits.length === 13)) {
+      digits = digits.slice(2);
+    } else if (digits.startsWith("0") && (digits.length === 13 || digits.length === 14)) {
+      // Formato de longa distância: 0 + código da operadora (2 dígitos) + DDD + número.
+      digits = digits.slice(3);
+    } else if (digits.startsWith("0") && (digits.length === 11 || digits.length === 12)) {
+      digits = digits.slice(1);
+    }
+    return digits;
   }
 
   function formatPhone(raw) {
     const d = normalizePhone(raw);
     if (d.length === 11) return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`;
     if (d.length === 10) return `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`;
-    if (d.length > 6) return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`;
-    if (d.length > 2) return `(${d.slice(0, 2)}) ${d.slice(2)}`;
+    if (d.length > 2) return `(${d.slice(0, 2)}) ${d.slice(2, 7)}${d.length > 7 ? "-" + d.slice(7) : ""}`;
     return d;
   }
 
@@ -305,7 +224,7 @@ window.BRISA_STORAGE = (function () {
       let nextOrders = null;
 
       if (mode === "supabase") {
-        const data = await callCloudRpc("brisa_get_account", { p_phone: phone }, true);
+        const data = await callCloudRpc("brisa_get_account", { p_phone: phone });
         if (data && data.found && data.account) {
           nextAccount = data.account;
           nextOrders = Array.isArray(data.orders) ? data.orders : [];
@@ -366,22 +285,19 @@ window.BRISA_STORAGE = (function () {
     const mode = getBackendMode();
 
     if (mode === "supabase") {
-      if (!savedPhone || savedPhone.length < 10) {
-        state.currentAccount = null;
-        state.orders = [];
-        notify("brisa:auth-changed");
-        return;
-      }
       try {
-        const data = await callCloudRpc("brisa_get_account", { p_phone: savedPhone }, true);
+        const data = await callCloudRpc("brisa_get_account", { p_phone: savedPhone });
         if (data && data.found && data.account) {
           state.currentAccount = data.account;
-          state.orders = Array.isArray(data.orders) ? data.orders : [];
+          state.orders = data.orders || [];
+          localStorage.setItem(SESSION_KEY, normalizePhone(data.account.phone));
           cacheAccountLocally(data.account, data.orders || []);
           notify("brisa:auth-changed");
           return;
         }
-      } catch {}
+      } catch {
+        clearAuthSession();
+      }
       localStorage.removeItem(SESSION_KEY);
       state.currentAccount = null;
       state.orders = [];
@@ -451,7 +367,7 @@ window.BRISA_STORAGE = (function () {
         p_neighborhood: neighborhood !== undefined ? String(neighborhood || "").trim() : null,
         p_reference: reference !== undefined ? String(reference || "").trim() : null,
         p_favorites: favsToSend
-      }, true);
+      });
       state.currentAccount = data.account;
       state.orders = data.orders || [];
       localStorage.setItem(SESSION_KEY, cleanPhone);
@@ -518,9 +434,9 @@ window.BRISA_STORAGE = (function () {
     const mode = getBackendMode();
 
     if (mode === "supabase") {
-      const data = await callCloudRpc("brisa_get_account", { p_phone: cleanPhone }, true);
+      const data = await callCloudRpc("brisa_get_account", { p_phone: cleanPhone });
       if (!data || !data.found || !data.account) {
-        throw new Error("Nenhuma conta encontrada com este WhatsApp. Confira o número ou crie sua conta.");
+        throw new Error("Nenhuma conta vinculada a este usuário. Use Criar Conta.");
       }
       state.currentAccount = data.account;
       state.orders = data.orders || [];
@@ -592,7 +508,7 @@ window.BRISA_STORAGE = (function () {
 
     if (mode === "supabase") {
       if (state.currentAccount?.phone !== cleanPhone) {
-        throw new Error("Entre na sua conta usando o WhatsApp cadastrado antes de finalizar o pedido.");
+        throw new Error("Entre na sua conta antes de finalizar o pedido.");
       }
       const data = await callCloudRpc("brisa_create_order", {
         p_phone: cleanPhone,
@@ -607,7 +523,7 @@ window.BRISA_STORAGE = (function () {
         p_save_address: Boolean(payload.saveAddress),
         p_items: cart,
         p_subtotal: subtotal
-      }, true);
+      });
 
       state.currentAccount = data.account;
       state.orders = data.orders || [];
@@ -716,7 +632,7 @@ window.BRISA_STORAGE = (function () {
         const res = await callCloudRpc("brisa_customer_mark_received", {
           p_phone: state.currentAccount.phone,
           p_order_id: orderId
-        }, true);
+        });
         if (res && res.ok) {
           const idx = state.orders.findIndex((o) => o.id === orderId);
           if (idx !== -1) {
@@ -829,7 +745,7 @@ window.BRISA_STORAGE = (function () {
         callCloudRpc("brisa_update_favorites", {
           p_phone: state.currentAccount.phone,
           p_favorites: next
-        }, true).catch(() => {});
+        }).catch(() => {});
       } else if (mode === "local-server") {
         fetch("/api/accounts/favorites", {
           method: "POST",
@@ -974,10 +890,6 @@ window.BRISA_STORAGE = (function () {
     formatDateShort,
     getBackendMode,
     callCloudRpc,
-    startPhoneOtp,
-    completePhoneOtp,
-    completeAdminPhoneOtp,
-    hasSupabaseSession: () => Boolean(state.currentAccount),
     broadcastOrderSync,
     onOrderSyncSignal,
     refreshOrdersSilent,
