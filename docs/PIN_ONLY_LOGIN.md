@@ -11,10 +11,10 @@
 Para bancos já existentes, execute no SQL Editor, nesta ordem:
 
 1. Os scripts base/atualizações que ainda faltarem: `schema.sql`, `finance_upgrade.sql` e `alerts_upgrade.sql`.
-2. `auth_foundation.sql`, que cria a função auxiliar de autorização usada pelas rotinas do banco. Ele também revoga permissões antigas.
+2. Se `auth_foundation.sql` já foi aplicado em uma migração anterior, pode permanecer instalado; o script PIN-only reabre as permissões necessárias. Em instalações novas, ele não é obrigatório.
 3. **Por último**, execute `pin_only_access.sql`, que restaura as permissões necessárias para o fluxo sem SMS e define o PIN inicial `142230` apenas quando o PIN atual ainda for o padrão antigo `1234`. PINs personalizados são preservados.
 
-Em um projeto novo, execute `schema.sql`, os upgrades necessários, `auth_foundation.sql` e `pin_only_access.sql` por último.
+Em um projeto novo, execute `schema.sql`, os upgrades necessários e `pin_only_access.sql` por último.
 
 ## Segurança e limitações
 
