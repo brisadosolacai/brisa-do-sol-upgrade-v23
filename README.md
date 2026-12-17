@@ -2,7 +2,7 @@
 
 > **Seu açaí, do seu jeito!**
 
-Aplicativo web completo (**SPA + PWA instalável no celular**) para pedidos de delivery e retirada, com **conta rápida por nome e telefone**, **histórico de pedidos**, **Painel do Lojista completo** e sincronização em tempo real com **banco em nuvem gratuito (Supabase)** — pronto para hospedar gratuitamente no **GitHub Pages**.
+Aplicativo web completo (**SPA + PWA instalável no celular**) para pedidos de delivery e retirada, com **conta rápida por nome e WhatsApp, sem SMS**, **histórico de pedidos**, **Painel do Lojista completo** e sincronização em tempo real com **banco em nuvem gratuito (Supabase)** — pronto para hospedar gratuitamente no **GitHub Pages**.
 
 ---
 
@@ -31,7 +31,7 @@ Aplicativo web completo (**SPA + PWA instalável no celular**) para pedidos de d
 - **Linha Premium — Copo Trufado 400 ml** (Ferrero Rocher, Supremo Maracujá, Leitinho Gold, Delícia de Abacaxi e Tentação de Pistache).
 - **Milk-Shake 400 ml** no copo com tampa bolha + Chantilly.
 - **Botão "Baixar App" (PWA):** instalação nativa no Android (Chrome) com ícones `192×192` e `512×512`, e guia rápido para iPhone (Safari) e PC.
-- **Conta rápida (Nome + Telefone):** salva endereço padrão, favoritos e histórico de pedidos com repetição em 1 clique.
+- **Conta rápida (Nome + WhatsApp):** salva endereço padrão, favoritos e histórico de pedidos com repetição em 1 clique.
 - **Carrinho com Pix copiável** (`(84) 99452-7534`) e envio formatado para o WhatsApp da loja.
 
 ### Painel do Lojista (`lojista.html`)
@@ -90,7 +90,7 @@ O cadastro de clientes continua sem SMS/OTP, conforme o fluxo definido: nome, Wh
 
 No painel em nuvem, depois de aplicar `supabase/admin_pin_sessions.sql`, o PIN não é mais enviado em cada chamada: ele é validado no login, armazenado como hash bcrypt e trocado por um token temporário revogável. O PIN inicial é `142230`; altere-o no primeiro acesso. O bloqueio por tentativas é por IP (cinco falhas em 15 minutos). A chave `anon`/publishable é pública por definição, mas nunca coloque `service_role` ou uma chave secreta no frontend.
 
-**Atenção:** o SQL de sessões ainda precisa ser aplicado e testado no projeto Supabase de homologação antes de usar a nova branch em produção. Não execute scripts no banco que já contém os dados reais sem antes confirmar que é o projeto secundário de testes e fazer backup.
+**Homologação:** esta branch está configurada para o projeto Supabase secundário `BrisadoSolLoja` (`ixiyqdhneannsjojepsv`), isolado do banco original. As migrações de PIN-only e sessões administrativas já foram aplicadas nesse projeto. O fluxo ainda precisa de teste ponta a ponta no navegador antes de qualquer publicação; não publique nem conecte esta branch ao banco original sem revisão.
 
 ## Notificações de novos pedidos no celular
 
