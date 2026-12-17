@@ -51,6 +51,7 @@ Os scripts SQL completos estão na pasta `supabase/`:
 2. **`supabase/finance_upgrade.sql`** — atualização incremental apenas da parte financeira (para bancos já existentes).
 3. **`supabase/security_hardening.sql`** — fixa `search_path` vazio nas funções privilegiadas já instaladas (recomendado para bancos existentes).
 4. **`supabase/alerts_upgrade.sql`** — atualização incremental apenas dos alertas server-side Telegram Bot + ntfy via `pg_net` (para bancos já existentes).
+5. **`supabase/pin_only_access.sql`** — habilita o fluxo sem SMS, cadastro de clientes por WhatsApp e acesso do lojista por PIN. Execute por último, após os demais scripts.
 
 A conexão pública com o Supabase fica configurada em **`js/cloud-config.js`**.
 
@@ -82,7 +83,7 @@ A conexão pública com o Supabase fica configurada em **`js/cloud-config.js`**.
 
 ### Atenção antes de publicar
 
-O fluxo simplificado permite cadastro e consulta de clientes pelo WhatsApp, sem comprovação de posse do número. O PIN do painel é compartilhado e validado pelas RPCs; use um PIN exclusivo, altere o padrão `142230` no primeiro acesso e proteja o acesso ao painel. Como não há OTP, qualquer pessoa que conheça o telefone de um cliente poderá acessar os dados e pedidos associados a ele. A chave `anon`/publishable do Supabase é própria para uso no cliente, mas a segurança depende das políticas RLS; nunca coloque `service_role` no frontend.
+O fluxo simplificado permite cadastro e consulta de clientes pelo WhatsApp, sem comprovação de posse do número. O PIN do painel é compartilhado e validado pelas RPCs; altere o padrão `142230` no primeiro acesso e proteja o acesso ao painel. Como não há OTP, qualquer pessoa que conheça o telefone de um cliente poderá acessar os dados e pedidos associados a ele. A chave `anon`/publishable do Supabase é própria para uso no cliente, mas a segurança depende das políticas RLS; nunca coloque `service_role` no frontend.
 
 ## Notificações de novos pedidos no celular
 
