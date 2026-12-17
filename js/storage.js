@@ -640,7 +640,7 @@ window.BRISA_STORAGE = (function () {
         const res = await fetch(`/api/orders/${encodeURIComponent(orderId)}`, {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ status })
+          body: JSON.stringify({ status, phone: state.currentAccount.phone })
         });
         if (res.ok) {
           const idx = state.orders.findIndex((o) => o.id === orderId);
