@@ -6,11 +6,55 @@
 const http = require("http");
 const fs = require("fs");
 const path = require("path");
+const crypto = require("crypto");
 
 const PORT = Number(process.env.PORT || 4180);
 const ROOT = __dirname;
 const DATA_DIR = path.join(ROOT, "data");
 const DB_PATH = path.join(DATA_DIR, "db.json");
+const ADMIN_SESSION_TTL = 8 * 60 * 60 * 1000;
+const adminSessions = new Map();
+const adminLoginAttempts = new Map();
+
+function hashPin(pin, salt = crypto.randomBytes(16).toString("hex")) {
+  return { salt, hash: crypto.scryptSync(String(pin), salt, 64).toString("hex") };
+}
+function safeEqual(a, b) {
+  const left = Buffer.from(String(a));
+  const right = Buffer.from(String(b));
+  return left.length === right.length && crypto.timingSafeEqual(left, right);
+}
+function verifyAdminPin(db, candidate) {
+  if (db.adminPinHash && db.adminPinHash.salt && db.adminPinHash.hash) {
+    const actual = crypto.scryptSync(String(candidate), db.adminPinHash.salt, 64).toString("hex");
+    return safeEqual(actual, db.adminPinHash.hash);
+  }
+  if (!safeEqual(candidate, db.adminPin || "1234")) return false;
+  db.adminPinHash = hashPin(candidate);
+  delete db.adminPin;
+  writeDb(db);
+  return true;
+}
+function issueAdminSession() {
+  const token = crypto.randomBytes(32).toString("hex");
+  adminSessions.set(token, Date.now() + ADMIN_SESSION_TTL);
+  return token;
+}
+function hasAdminSession(req) {
+  const token = String(req.headers.authorization || "").replace(/^Bearer\s+/i, "");
+  const expiresAt = adminSessions.get(token);
+  if (!token || !expiresAt || expiresAt < Date.now()) {
+    if (token) adminSessions.delete(token);
+    return false;
+  }
+  adminSessions.set(token, Date.now() + ADMIN_SESSION_TTL);
+  return true;
+}
+function requireAdmin(req, res) {
+  if (hasAdminSession(req)) return true;
+  sendJson(res, 401, { error: "Sessão administrativa expirada. Entre novamente." });
+  return false;
+}
 
 const MIME = {
   ".html": "text/html; charset=utf-8",
@@ -31,7 +75,7 @@ function ensureDb() {
     fs.writeFileSync(
       DB_PATH,
       JSON.stringify(
-        { nextOrderSeq: 1001, adminPin: "1234", accounts: {}, orders: [], expenses: [], supplyCosts: {} },
+        { nextOrderSeq: 1001, adminPin: "1234", adminPinHash: null, accounts: {}, orders: [], expenses: [], supplyCosts: {} },
         null,
         2
       ),
@@ -46,7 +90,8 @@ function readDb() {
     const parsed = JSON.parse(fs.readFileSync(DB_PATH, "utf-8"));
     return {
       nextOrderSeq: Number(parsed.nextOrderSeq || 1001),
-      adminPin: String(parsed.adminPin || "1234"),
+      adminPin: parsed.adminPin ? String(parsed.adminPin) : "",
+      adminPinHash: parsed.adminPinHash && typeof parsed.adminPinHash === "object" ? parsed.adminPinHash : null,
       accounts: parsed.accounts || {},
       orders: Array.isArray(parsed.orders) ? parsed.orders : [],
       expenses: Array.isArray(parsed.expenses) ? parsed.expenses : [],
@@ -67,7 +112,7 @@ function normalizePhone(raw) {
 }
 
 function sendJson(res, status, data) {
-  res.writeHead(status, { "Content-Type": "application/json; charset=utf-8" });
+  res.writeHead(status, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
   res.end(JSON.stringify(data));
 }
 
@@ -90,6 +135,10 @@ function parseBody(req) {
 }
 
 const server = http.createServer(async (req, res) => {
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+  res.setHeader("X-Frame-Options", "DENY");
+  res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
   const parsedUrl = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
   const pathname = parsedUrl.pathname;
 
@@ -224,7 +273,11 @@ const server = http.createServer(async (req, res) => {
       const db = readDb();
       const order = db.orders.find((o) => o.id === orderId);
       if (!order) return sendJson(res, 404, { error: "Pedido não encontrado." });
-      const allowed = ["enviado", "preparando", "saiu", "concluido", "cancelado"];
+      const isAdmin = hasAdminSession(req);
+      if (!isAdmin && !(body.status === "concluido" && normalizePhone(body.phone) === order.phone)) {
+        return sendJson(res, 403, { error: "Você não tem permissão para alterar este pedido." });
+      }
+      const allowed = isAdmin ? ["enviado", "preparando", "saiu", "concluido", "cancelado"] : ["concluido"];
       if (allowed.includes(body.status)) {
         order.status = body.status;
         order.updatedAt = new Date().toISOString();
@@ -238,6 +291,7 @@ const server = http.createServer(async (req, res) => {
 
   // API: Excluir pedido (lojista)
   if (pathname.startsWith("/api/orders/") && req.method === "DELETE") {
+    if (!requireAdmin(req, res)) return;
     const orderId = decodeURIComponent(pathname.replace("/api/orders/", ""));
     const db = readDb();
     const before = db.orders.length;
@@ -247,13 +301,29 @@ const server = http.createServer(async (req, res) => {
     return sendJson(res, 200, { ok: true, id: orderId });
   }
 
-  // API Lojista: Validar PIN e retornar todos os pedidos e clientes
+  // Login administrativo com limite de tentativas e sessão temporária.
+  if (pathname === "/api/admin/login" && req.method === "POST") {
+    const ip = req.socket.remoteAddress || "local";
+    const attempt = adminLoginAttempts.get(ip) || { count: 0, until: 0 };
+    if (attempt.until > Date.now()) return sendJson(res, 429, { error: "Muitas tentativas. Aguarde 15 minutos." });
+    try {
+      const body = await parseBody(req);
+      const db = readDb();
+      if (!verifyAdminPin(db, String(body.pin || ""))) {
+        attempt.count += 1;
+        if (attempt.count >= 5) { attempt.count = 0; attempt.until = Date.now() + 15 * 60 * 1000; }
+        adminLoginAttempts.set(ip, attempt);
+        return sendJson(res, 401, { error: "PIN do lojista incorreto." });
+      }
+      adminLoginAttempts.delete(ip);
+      return sendJson(res, 200, { token: issueAdminSession(), expiresIn: ADMIN_SESSION_TTL });
+    } catch { return sendJson(res, 400, { error: "Não foi possível validar o acesso." }); }
+  }
+
+  // API Lojista: consultar painel com sessão válida.
   if (pathname === "/api/admin/overview" && req.method === "GET") {
+    if (!requireAdmin(req, res)) return;
     const db = readDb();
-    const pin = parsedUrl.searchParams.get("pin") || "";
-    if (pin !== db.adminPin) {
-      return sendJson(res, 401, { error: "PIN do lojista incorreto." });
-    }
     return sendJson(res, 200, {
       orders: db.orders,
       accounts: Object.values(db.accounts),
@@ -265,15 +335,17 @@ const server = http.createServer(async (req, res) => {
   if (pathname === "/api/admin/pin" && req.method === "POST") {
     try {
       const body = await parseBody(req);
+      if (!requireAdmin(req, res)) return;
       const db = readDb();
-      if (String(body.currentPin || "") !== db.adminPin) {
+      if (!verifyAdminPin(db, String(body.currentPin || ""))) {
         return sendJson(res, 401, { error: "PIN atual incorreto." });
       }
       const nextPin = String(body.newPin || "").trim();
-      if (nextPin.length < 4 || nextPin.length > 12) {
-        return sendJson(res, 400, { error: "O novo PIN deve ter entre 4 e 12 caracteres." });
+      if (nextPin.length < 8 || nextPin.length > 64) {
+        return sendJson(res, 400, { error: "Use uma senha/PIN com pelo menos 8 caracteres (até 64)." });
       }
-      db.adminPin = nextPin;
+      db.adminPinHash = hashPin(nextPin);
+      delete db.adminPin;
       writeDb(db);
       return sendJson(res, 200, { ok: true });
     } catch {
@@ -283,11 +355,8 @@ const server = http.createServer(async (req, res) => {
 
   // API Lojista (Finanças): Listar despesas de insumos e custos customizados
   if (pathname === "/api/admin/finance" && req.method === "GET") {
+    if (!requireAdmin(req, res)) return;
     const db = readDb();
-    const pin = parsedUrl.searchParams.get("pin") || "";
-    if (pin !== db.adminPin) {
-      return sendJson(res, 401, { error: "PIN do lojista incorreto." });
-    }
     return sendJson(res, 200, {
       expenses: db.expenses,
       supplyCosts: db.supplyCosts
@@ -298,10 +367,8 @@ const server = http.createServer(async (req, res) => {
   if (pathname === "/api/admin/expenses" && req.method === "POST") {
     try {
       const body = await parseBody(req);
+      if (!requireAdmin(req, res)) return;
       const db = readDb();
-      if (String(body.pin || "") !== db.adminPin) {
-        return sendJson(res, 401, { error: "PIN do lojista incorreto." });
-      }
       const exp = body.expense || {};
       const itemName = String(exp.itemName || "").trim();
       const totalCost = Number(exp.totalCost || 0);
@@ -342,11 +409,8 @@ const server = http.createServer(async (req, res) => {
   // API Lojista (Finanças): Excluir uma despesa de compra
   if (pathname.startsWith("/api/admin/expenses/") && req.method === "DELETE") {
     const expId = decodeURIComponent(pathname.replace("/api/admin/expenses/", ""));
+    if (!requireAdmin(req, res)) return;
     const db = readDb();
-    const pin = parsedUrl.searchParams.get("pin") || "";
-    if (pin !== db.adminPin) {
-      return sendJson(res, 401, { error: "PIN do lojista incorreto." });
-    }
     db.expenses = db.expenses.filter((e) => e.id !== expId);
     writeDb(db);
     return sendJson(res, 200, { ok: true, id: expId, expenses: db.expenses });
@@ -356,10 +420,8 @@ const server = http.createServer(async (req, res) => {
   if (pathname === "/api/admin/supply-costs" && req.method === "PUT") {
     try {
       const body = await parseBody(req);
+      if (!requireAdmin(req, res)) return;
       const db = readDb();
-      if (String(body.pin || "") !== db.adminPin) {
-        return sendJson(res, 401, { error: "PIN do lojista incorreto." });
-      }
       db.supplyCosts = body.supplyCosts && typeof body.supplyCosts === "object" ? body.supplyCosts : {};
       writeDb(db);
       return sendJson(res, 200, { ok: true, supplyCosts: db.supplyCosts });
@@ -369,8 +431,8 @@ const server = http.createServer(async (req, res) => {
   }
 
   // Arquivos estáticos
-  let filePath = path.join(ROOT, pathname === "/" ? "index.html" : pathname);
-  if (!filePath.startsWith(ROOT)) {
+  let filePath = path.resolve(ROOT, "." + (pathname === "/" ? "/index.html" : pathname));
+  if (filePath !== ROOT && !filePath.startsWith(ROOT + path.sep)) {
     res.writeHead(403);
     res.end("Forbidden");
     return;

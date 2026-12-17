@@ -4847,3 +4847,48 @@ button, .btn, .icon-btn, .bottom-tab {
   .modal-overlay { padding: 12px; }
   .modal-card, .search-modal-card { max-height: calc(100dvh - 24px); overflow-y: auto; }
 }
+
+
+/* Refinamento responsivo do painel do lojista — v24 */
+.admin-order-card {
+  transition: box-shadow var(--transition), border-color var(--transition), transform var(--transition);
+  min-width: 0;
+}
+.admin-order-card:focus-within {
+  outline: 3px solid rgba(104, 50, 146, 0.18);
+  outline-offset: 2px;
+}
+.admin-order-card .status-step-btn,
+.admin-order-card .btn {
+  min-height: 40px;
+}
+.admin-tabs-bar {
+  position: relative;
+}
+@media (max-width: 680px) {
+  .admin-order-card {
+    padding: 16px 14px;
+    border-radius: 18px;
+  }
+  .admin-customer-strip {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 7px;
+    padding: 12px;
+  }
+  .status-stepper {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .status-step-btn {
+    min-width: 0;
+    white-space: normal;
+    padding: 9px 8px;
+    font-size: 0.78rem;
+  }
+  .admin-tabs-bar {
+    align-items: stretch;
+    gap: 10px;
+  }
+}

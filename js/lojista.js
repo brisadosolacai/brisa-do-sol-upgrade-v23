@@ -15,6 +15,7 @@
   const CLOUD_ALERTS_FLAG = "brisa_admin_cloud_alerts_v1";
   const LOCAL_PIN_KEY = "brisa_admin_local_pin_v1";
   const SESSION_PIN_KEY = "brisa_admin_session_pin_v1";
+  const SESSION_TOKEN_KEY = "brisa_admin_session_token_v1";
 
   const mainEl = document.getElementById("adminMain");
   const syncBadge = document.getElementById("adminSyncBadge");
@@ -162,6 +163,7 @@
 
   const state = {
     pin: sessionStorage.getItem(SESSION_PIN_KEY) || "",
+    adminToken: sessionStorage.getItem(SESSION_TOKEN_KEY) || "",
     unlocked: false,
     tab: "pedidos", // pedidos | relatorios | despesas | clientes
     statusFilter: "todos",
@@ -294,7 +296,7 @@
     // 2. Servidor local Node (data/db.json) quando disponível
     if (window.__BRISA_API__) {
       try {
-        const res = await fetch(`/api/admin/finance?pin=${encodeURIComponent(pin)}`);
+        const res = await fetch("/api/admin/finance", { headers: { Authorization: "Bearer " + state.adminToken }, cache: "no-store" });
         if (res.ok) {
           const data = await res.json();
           state.expenses = sortExpenses(data.expenses || []);
@@ -348,8 +350,8 @@
       try {
         await fetch("/api/admin/expenses", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ pin: state.pin, expense: record })
+          headers: { "Content-Type": "application/json", Authorization: "Bearer " + state.adminToken },
+          body: JSON.stringify({ expense: record })
         });
       } catch {}
     }
@@ -367,8 +369,8 @@
     }
     if (window.__BRISA_API__) {
       try {
-        await fetch(`/api/admin/expenses/${encodeURIComponent(expId)}?pin=${encodeURIComponent(state.pin)}`, {
-          method: "DELETE"
+        await fetch("/api/admin/expenses/" + encodeURIComponent(expId), {
+          method: "DELETE", headers: { Authorization: "Bearer " + state.adminToken }
         });
       } catch {}
     }
@@ -387,8 +389,8 @@
       try {
         await fetch("/api/admin/supply-costs", {
           method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ pin: state.pin, supplyCosts: state.supplyCosts })
+          headers: { "Content-Type": "application/json", Authorization: "Bearer " + state.adminToken },
+          body: JSON.stringify({ supplyCosts: state.supplyCosts })
         });
       } catch {}
     }
@@ -439,16 +441,30 @@
       state.accounts = Array.isArray(data.accounts) ? data.accounts : [];
       sessionStorage.setItem(SESSION_PIN_KEY, pin);
     } else if (mode === "local-server") {
-      const res = await fetch(`/api/admin/overview?pin=${encodeURIComponent(pin)}`, { cache: "no-store" });
+      if (pin && !state.adminToken) {
+        const loginRes = await fetch("/api/admin/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ pin })
+        });
+        const loginData = await loginRes.json();
+        if (!loginRes.ok || !loginData.token) throw new Error(loginData.error || "PIN incorreto.");
+        state.adminToken = loginData.token;
+        sessionStorage.removeItem(SESSION_PIN_KEY);
+        sessionStorage.setItem(SESSION_TOKEN_KEY, state.adminToken);
+      }
+      if (!state.adminToken) throw new Error("Sessão expirada. Digite o PIN novamente.");
+      const res = await fetch("/api/admin/overview", { headers: { Authorization: "Bearer " + state.adminToken }, cache: "no-store" });
       const data = await res.json();
       if (!res.ok) {
-        throw new Error(data.error || "PIN incorreto.");
+        state.adminToken = "";
+        sessionStorage.removeItem(SESSION_TOKEN_KEY);
+        throw new Error(data.error || "Sessão expirada.");
       }
-      state.pin = pin;
+      state.pin = pin || "";
       state.unlocked = true;
       state.orders = Array.isArray(data.orders) ? data.orders : [];
       state.accounts = Array.isArray(data.accounts) ? data.accounts : [];
-      sessionStorage.setItem(SESSION_PIN_KEY, pin);
     } else {
       if (pin !== getLocalPin()) {
         throw new Error("PIN do lojista incorreto.");
@@ -524,7 +540,7 @@
     } else if (mode === "local-server") {
       const res = await fetch(`/api/orders/${encodeURIComponent(orderId)}`, {
         method: "PATCH",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + state.adminToken },
         body: JSON.stringify({ status: newStatus })
       });
       if (!res.ok) {
@@ -570,7 +586,7 @@
         return;
       }
     } else if (mode === "local-server") {
-      const res = await fetch(`/api/orders/${encodeURIComponent(orderId)}`, { method: "DELETE" });
+      const res = await fetch(`/api/orders/${encodeURIComponent(orderId)}`, { method: "DELETE", headers: { Authorization: "Bearer " + state.adminToken } });
       if (!res.ok) {
         showToast("Erro ao excluir pedido.");
         return;
@@ -1335,7 +1351,7 @@
           nextAccounts = Array.isArray(data.accounts) ? data.accounts : [];
         }
       } else if (mode === "local-server") {
-        const res = await fetch(`/api/admin/overview?pin=${encodeURIComponent(state.pin)}`, { cache: "no-store" });
+        const res = await fetch("/api/admin/overview", { headers: { Authorization: "Bearer " + state.adminToken }, cache: "no-store" });
         if (res.ok) {
           const data = await res.json();
           nextOrders = Array.isArray(data.orders) ? data.orders : [];
@@ -3490,6 +3506,8 @@
 
   lockBtn.addEventListener("click", () => {
     sessionStorage.removeItem(SESSION_PIN_KEY);
+    sessionStorage.removeItem(SESSION_TOKEN_KEY);
+    state.adminToken = "";
     state.pin = "";
     state.unlocked = false;
     renderPinGate();
@@ -3513,8 +3531,8 @@
     const cur = document.getElementById("currentPinInput").value.trim();
     const next = document.getElementById("newPinInput").value.trim();
 
-    if (next.length < 4) {
-      errEl.textContent = "O novo PIN deve ter pelo menos 4 caracteres.";
+    if (next.length < 8) {
+      errEl.textContent = "Use pelo menos 8 caracteres para proteger o painel.";
       errEl.classList.remove("hidden");
       return;
     }
@@ -3539,7 +3557,7 @@
     } else if (mode === "local-server") {
       const res = await fetch("/api/admin/pin", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + state.adminToken },
         body: JSON.stringify({ currentPin: cur, newPin: next })
       });
       const data = await res.json();
@@ -3613,9 +3631,9 @@
 
   // Boot
   updateSyncBadge();
-  if (state.pin) {
+  if (state.adminToken && S.getBackendMode() === "local-server") {
+    fetchAdminData("", true).catch(() => { sessionStorage.removeItem(SESSION_TOKEN_KEY); state.adminToken = ""; renderPinGate(); });
+  } else if (state.pin) {
     fetchAdminData(state.pin, true).catch(() => renderPinGate());
-  } else {
-    renderPinGate();
-  }
+  } else { renderPinGate(); }
 })();

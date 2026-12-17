@@ -120,7 +120,7 @@ create or replace function public.brisa_register_account(
 returns jsonb
 language plpgsql
 security definer
-set search_path = public
+set search_path = ''
 as $$
 declare
   v_phone text := left(regexp_replace(coalesce(p_phone, ''), '\D', '', 'g'), 11);
@@ -180,7 +180,7 @@ create or replace function public.brisa_get_account(p_phone text)
 returns jsonb
 language plpgsql
 security definer
-set search_path = public
+set search_path = ''
 as $$
 declare
   v_phone text := left(regexp_replace(coalesce(p_phone, ''), '\D', '', 'g'), 11);
@@ -216,7 +216,7 @@ create or replace function public.brisa_update_favorites(p_phone text, p_favorit
 returns jsonb
 language plpgsql
 security definer
-set search_path = public
+set search_path = ''
 as $$
 declare
   v_phone text := left(regexp_replace(coalesce(p_phone, ''), '\D', '', 'g'), 11);
@@ -250,7 +250,7 @@ create or replace function public.brisa_create_order(
 returns jsonb
 language plpgsql
 security definer
-set search_path = public
+set search_path = ''
 as $$
 declare
   v_phone text := left(regexp_replace(coalesce(p_phone, ''), '\D', '', 'g'), 11);
@@ -334,7 +334,7 @@ create or replace function public.brisa_customer_mark_received(p_phone text, p_o
 returns jsonb
 language plpgsql
 security definer
-set search_path = public
+set search_path = ''
 as $$
 declare
   v_phone text := left(regexp_replace(coalesce(p_phone, ''), '\D', '', 'g'), 11);
@@ -363,7 +363,7 @@ create or replace function public.brisa_admin_overview(p_pin text)
 returns jsonb
 language plpgsql
 security definer
-set search_path = public
+set search_path = ''
 as $$
 declare
   v_pin text;
@@ -402,7 +402,7 @@ create or replace function public.brisa_admin_update_order_status(
 returns jsonb
 language plpgsql
 security definer
-set search_path = public
+set search_path = ''
 as $$
 declare
   v_pin text;
@@ -438,7 +438,7 @@ create or replace function public.brisa_admin_delete_order(p_pin text, p_order_i
 returns jsonb
 language plpgsql
 security definer
-set search_path = public
+set search_path = ''
 as $$
 declare
   v_pin text;
@@ -460,7 +460,7 @@ create or replace function public.brisa_admin_change_pin(p_current_pin text, p_n
 returns jsonb
 language plpgsql
 security definer
-set search_path = public
+set search_path = ''
 as $$
 declare
   v_pin text;
@@ -470,8 +470,8 @@ begin
   if coalesce(p_current_pin, '') <> coalesce(v_pin, '1234') then
     return jsonb_build_object('ok', false, 'error', 'PIN atual incorreto.');
   end if;
-  if char_length(v_next) < 4 or char_length(v_next) > 12 then
-    return jsonb_build_object('ok', false, 'error', 'O novo PIN deve ter entre 4 e 12 caracteres.');
+  if char_length(v_next) < 8 or char_length(v_next) > 64 then
+    return jsonb_build_object('ok', false, 'error', 'Use entre 8 e 64 caracteres para o novo PIN.');
   end if;
 
   update public.store_settings
@@ -556,7 +556,7 @@ create or replace function public.brisa_admin_get_finance(p_pin text)
 returns jsonb
 language plpgsql
 security definer
-set search_path = public
+set search_path = ''
 as $$
 declare
   v_pin text;
@@ -586,7 +586,7 @@ create or replace function public.brisa_admin_save_expense(p_pin text, p_expense
 returns jsonb
 language plpgsql
 security definer
-set search_path = public
+set search_path = ''
 as $$
 declare
   v_pin text;
@@ -643,7 +643,7 @@ create or replace function public.brisa_admin_delete_expense(p_pin text, p_expen
 returns jsonb
 language plpgsql
 security definer
-set search_path = public
+set search_path = ''
 as $$
 declare
   v_pin text;
@@ -662,7 +662,7 @@ create or replace function public.brisa_admin_save_supply_costs(p_pin text, p_co
 returns jsonb
 language plpgsql
 security definer
-set search_path = public
+set search_path = ''
 as $$
 declare
   v_pin text;
@@ -747,7 +747,7 @@ create or replace function public._brisa_send_push_payload(
 returns jsonb
 language plpgsql
 security definer
-set search_path = public, extensions, net
+set search_path = ''
 as $$
 declare
   v_cfg public.store_settings;
@@ -877,7 +877,7 @@ create or replace function public._brisa_trg_notify_new_order()
 returns trigger
 language plpgsql
 security definer
-set search_path = public, extensions, net
+set search_path = ''
 as $$
 begin
   perform public._brisa_send_push_payload(
@@ -911,7 +911,7 @@ create or replace function public.brisa_admin_get_alert_config(p_pin text)
 returns jsonb
 language plpgsql
 security definer
-set search_path = public
+set search_path = ''
 as $$
 declare
   v_cfg public.store_settings;
@@ -945,7 +945,7 @@ create or replace function public.brisa_admin_save_alert_config(
 returns jsonb
 language plpgsql
 security definer
-set search_path = public
+set search_path = ''
 as $$
 declare
   v_cfg public.store_settings;
@@ -977,7 +977,7 @@ create or replace function public.brisa_admin_test_alert(
 returns jsonb
 language plpgsql
 security definer
-set search_path = public, extensions, net
+set search_path = ''
 as $$
 declare
   v_cfg public.store_settings;

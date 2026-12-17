@@ -49,7 +49,8 @@ Os scripts SQL completos estão na pasta `supabase/`:
 
 1. **`supabase/schema.sql`** — script consolidado completo (cria tabelas `accounts`, `orders`, `store_settings`, `supply_expenses`, `supply_catalog_costs`, RLS, RPCs e alertas Telegram/ntfy em um único passo).
 2. **`supabase/finance_upgrade.sql`** — atualização incremental apenas da parte financeira (para bancos já existentes).
-3. **`supabase/alerts_upgrade.sql`** — atualização incremental apenas dos alertas server-side Telegram Bot + ntfy via `pg_net` (para bancos já existentes).
+3. **`supabase/security_hardening.sql`** — fixa `search_path` vazio nas funções privilegiadas já instaladas (recomendado para bancos existentes).
+4. **`supabase/alerts_upgrade.sql`** — atualização incremental apenas dos alertas server-side Telegram Bot + ntfy via `pg_net` (para bancos já existentes).
 
 A conexão pública com o Supabase fica configurada em **`js/cloud-config.js`**.
 
@@ -72,6 +73,13 @@ A conexão pública com o Supabase fica configurada em **`js/cloud-config.js`**.
 - Refinamento de microinterações em cards e botões, sem alterar preços ou regras do cardápio.
 - Metadados para compartilhamento do app e atualização do cache PWA para a versão v23.
 
+### Melhorias nesta branch de atualização
+
+- O servidor Node local agora usa sessões administrativas temporárias, limite de tentativas de PIN e PIN armazenado com hash após a primeira autenticação bem-sucedida.
+- As operações administrativas do servidor local exigem token de sessão; a confirmação do pedido pelo cliente só permite marcar como concluído o pedido vinculado ao telefone informado.
+- As funções `SECURITY DEFINER` dos scripts SQL usam `search_path` vazio; bancos já instalados podem aplicar `supabase/security_hardening.sql`.
+- O cache PWA foi atualizado para v24 e o painel recebeu ajustes de leitura e toque em telas pequenas.
+
 ### Atenção antes de publicar
 
-O painel do lojista contém um PIN padrão `1234` e parte da lógica de acesso roda no navegador. Isso não deve ser considerado proteção forte para dados sensíveis em uma publicação pública. Antes de usar o painel com dados reais, configure autenticação e autorização no servidor/Supabase, restrinja as políticas RLS e substitua o PIN padrão. A chave `anon`/publishable do Supabase é própria para uso no cliente, mas a segurança depende das políticas RLS; nunca coloque `service_role` no frontend.
+O painel em modo Supabase ainda usa PIN compartilhado em RPCs públicas e precisa migrar para autenticação administrativa com identidade e papel verificados no servidor. O fluxo de clientes no Supabase ainda identifica contas pelo telefone, sem comprovação de posse; não considere isso autenticação segura para histórico/endereço. Antes de usar com dados reais, implemente Supabase Auth por OTP, vincule contas a `auth.uid()`, aplique RLS por usuário e migre o painel para papel administrativo. No modo local, o PIN inicial continua sendo `1234` até ser alterado pelo lojista. A chave `anon`/publishable do Supabase é própria para uso no cliente, mas a segurança depende das políticas RLS; nunca coloque `service_role` no frontend.
