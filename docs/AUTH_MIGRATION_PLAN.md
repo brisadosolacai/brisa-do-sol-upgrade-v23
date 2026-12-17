@@ -10,6 +10,7 @@ A fundação aditiva em `supabase/auth_foundation.sql` agora inclui:
 - `brisa_get_my_account` consulta a conta pela identidade `auth.uid()`.
 - `brisa_register_my_account`, `brisa_update_my_favorites`, `brisa_create_my_order` e `brisa_customer_mark_my_received` usam a conta associada ao usuário autenticado, sem aceitar telefone arbitrário para escolher a conta.
 - O frontend do cliente passou a solicitar OTP por SMS, confirmar o código, persistir/renovar a sessão Supabase e chamar as novas RPCs autenticadas para conta, pedidos e favoritos.
+- O painel do lojista no modo Supabase também passou a exigir OTP e a validar o usuário em `store_admins`. As RPCs de pedidos, financeiro e alertas verificam o papel do administrador.
 - A tela de conta direciona o cadastro e o login em nuvem para o mesmo fluxo de verificação por SMS. Os modos local e offline mantêm o comportamento anterior.
 - Nenhuma RPC antiga foi revogada nesta etapa. O frontend do cliente já usa as novas RPCs quando o backend Supabase está configurado; o painel do lojista e as operações administrativas/financeiras/alertas ainda dependem do fluxo legado.
 
@@ -17,18 +18,18 @@ A fundação aditiva em `supabase/auth_foundation.sql` agora inclui:
 
 O frontend e as novas RPCs já estão preparados na branch, mas o fluxo só funcionará no projeto Supabase depois de aplicar `auth_foundation.sql` em homologação e habilitar Phone Auth + provedor SMS. Não execute diretamente em produção sem backup e ensaio.
 
-As RPCs legadas `brisa_get_account`, `brisa_register_account`, `brisa_update_favorites`, `brisa_create_order` e `brisa_customer_mark_received` ainda existem com permissões antigas para `anon`. Elas permanecem um risco até o corte coordenado. O painel do lojista e as operações de financeiro/alertas também continuam usando PIN compartilhado e precisam migrar para `brisa_is_store_admin()` antes de revogar as permissões antigas. Portanto, esta etapa melhora o caminho novo do cliente, mas ainda não conclui a segurança de todo o sistema.
+A migração `auth_foundation.sql` agora revoga a execução pública das RPCs legadas de cliente e bloqueia o acesso anônimo às RPCs administrativas; as operações administrativas passam a exigir usuário autenticado presente em `store_admins`. O PIN legado deixa de ser aceito por essas funções após a migração. Isso só deve ser aplicado depois que o frontend atualizado e a tabela de administradores estiverem prontos.
 
 ## Sequência de implantação prevista
 
 1. Criar projeto/ambiente Supabase de homologação e habilitar Phone Auth + provedor SMS.
-2. Aplicar a fundação aditiva e testar o OTP com números controlados.
-3. Concluído na branch: migrar o cliente para solicitar OTP, confirmar o código, manter/renovar a sessão Supabase e usar RPCs vinculadas a `auth.uid()`.
-4. Aplicar a fundação em homologação e validar vinculação de contas antigas, cadastro novo, pedidos, favoritos e recuperação de sessão.
-5. Criar o primeiro usuário administrador por OTP e inserir seu UUID em `store_admins` com papel `owner`.
-6. Migrar o painel do lojista e todas as operações administrativas/financeiras/alertas para autorização por papel.
+2. Aplicar `schema.sql` (e, para instalações existentes, as atualizações de financeiro/alertas que ainda faltarem).
+3. Aplicar `auth_foundation.sql` por último, pois ela depende das tabelas e funções base. Testar OTP com números controlados.
+4. Concluído na branch: cliente e painel do lojista solicitam OTP e usam as RPCs protegidas por identidade.
+5. Aplicar a fundação em homologação e validar cadastro novo, vinculação de contas antigas, pedidos, favoritos, financeiro, alertas e recuperação de sessão.
+6. Criar o primeiro administrador: solicitar OTP no painel para criar o usuário Supabase; copiar o UUID em Authentication > Users; inserir esse UUID em `store_admins` como `owner`; então repetir o login SMS.
 7. Testar ponta a ponta com dados de teste e verificar políticas RLS/permissões.
-8. Só então revogar execução das RPCs legadas e liberar a migração para produção.
+8. Só então aplicar em produção com backup e janela de implantação.
 
 ## Configuração que depende do proprietário do projeto
 
