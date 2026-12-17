@@ -141,7 +141,6 @@ $$;
 revoke all on function public.brisa_get_my_account() from public;
 grant execute on function public.brisa_get_my_account() to authenticated;
 
-commit;
 
 -- Bootstrap do primeiro administrador (rode manualmente após o primeiro login OTP):
 -- substitua o UUID pelo id do usuário em Authentication > Users.
@@ -354,3 +353,4 @@ grant execute on function public.brisa_update_my_favorites(jsonb) to authenticat
 grant execute on function public.brisa_create_my_order(text, text, text, text, text, text, text, text, boolean, jsonb, numeric) to authenticated;
 grant execute on function public.brisa_customer_mark_my_received(text) to authenticated;
 
+commit;
