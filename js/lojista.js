@@ -1892,7 +1892,8 @@
               ${supabaseMode ? `
                 <div class="field-group">
                   <label for="adminPhoneInput">Telefone do administrador *</label>
-                  <input type="tel" id="adminPhoneInput" inputmode="tel" autocomplete="tel" placeholder="(84) 99999-9999" maxlength="16" required>
+                  <input type="tel" id="adminPhoneInput" inputmode="tel" autocomplete="tel" placeholder="(84) 99999-9999" maxlength="19" aria-describedby="adminPhoneHelp" required>
+                  <small id="adminPhoneHelp" style="color:var(--text-muted);display:block;margin-top:5px;">Aceita com ou sem +55, espaços, parênteses e hífen. Ex.: 84999999999.</small>
                 </div>
                 <div class="field-group hidden" id="adminOtpGroup">
                   <label for="adminOtpCode">Código recebido por SMS *</label>
@@ -1912,6 +1913,23 @@
         </div>
       </section>
     `;
+
+    const adminPhoneInput = document.getElementById("adminPhoneInput");
+    if (adminPhoneInput) {
+      adminPhoneInput.addEventListener("input", () => {
+        const digits = S.normalizePhone(adminPhoneInput.value);
+        adminPhoneInput.value = S.formatPhone(digits);
+        if (adminOtpPending && adminOtpPending.phone !== digits) {
+          adminOtpPending = null;
+          document.getElementById("adminOtpGroup")?.classList.add("hidden");
+          document.getElementById("adminOtpSubmitBtn").textContent = "Enviar código SMS →";
+        }
+      });
+      adminPhoneInput.addEventListener("blur", () => {
+        const digits = S.normalizePhone(adminPhoneInput.value);
+        if (digits.length === 10 || digits.length === 11) adminPhoneInput.value = S.formatPhone(digits);
+      });
+    }
 
     document.getElementById("adminPinLoginForm").addEventListener("submit", async (e) => {
       e.preventDefault();
