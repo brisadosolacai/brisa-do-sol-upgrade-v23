@@ -20,6 +20,7 @@
   const mainEl = document.getElementById("adminMain");
   const syncBadge = document.getElementById("adminSyncBadge");
   const alertsBtn = document.getElementById("adminAlertsBtn");
+  const notificationBtn = document.getElementById("adminEnableNotificationsBtn");
   const refreshBtn = document.getElementById("adminRefreshBtn");
   const pinBtn = document.getElementById("adminPinBtn");
   const lockBtn = document.getElementById("adminLockBtn");
@@ -486,6 +487,7 @@
       alertsBtn.classList.remove("hidden");
       updateAlertsButtonUi();
     }
+    if (notificationBtn) updateNotificationButtonUi();
     refreshBtn.classList.remove("hidden");
     if (mode === "supabase") pinBtn.classList.add("hidden");
     else pinBtn.classList.remove("hidden");
@@ -752,6 +754,29 @@
     } else {
       alertsBtn.className = "btn btn-soft btn-sm";
       alertsBtn.textContent = "🔕 Alertas OFF";
+    }
+  }
+
+  function updateNotificationButtonUi() {
+    if (!notificationBtn || !A) return;
+    const permission = A.getNotificationPermission();
+    notificationBtn.classList.remove("hidden");
+    if (permission === "granted") {
+      notificationBtn.textContent = "✅ Notificações ativadas";
+      notificationBtn.className = "btn btn-soft btn-sm";
+      notificationBtn.title = "Este celular está autorizado a exibir alertas de novos pedidos.";
+    } else if (permission === "denied") {
+      notificationBtn.textContent = "🔔 Permissão bloqueada";
+      notificationBtn.className = "btn btn-danger-soft btn-sm";
+      notificationBtn.title = "Altere a permissão de notificações nas configurações do navegador ou do Android.";
+    } else if (permission === "unsupported") {
+      notificationBtn.textContent = "Notificações indisponíveis";
+      notificationBtn.className = "btn btn-soft btn-sm";
+      notificationBtn.title = "Este navegador não oferece notificações nativas.";
+    } else {
+      notificationBtn.textContent = "🔔 Ativar notificações";
+      notificationBtn.className = "btn btn-purple-outline btn-sm";
+      notificationBtn.title = "Permitir alertas de novos pedidos neste celular.";
     }
   }
 
@@ -1836,6 +1861,7 @@
 
   function renderPinGate(errorMessage) {
     if (alertsBtn) alertsBtn.classList.add("hidden");
+    if (notificationBtn) notificationBtn.classList.add("hidden");
     refreshBtn.classList.add("hidden");
     pinBtn.classList.add("hidden");
     lockBtn.classList.add("hidden");
@@ -3527,6 +3553,28 @@
   // ---- Eventos Globais de Modais & Header ----
   if (alertsBtn) {
     alertsBtn.addEventListener("click", openAlertSettingsModal);
+  }
+
+  if (notificationBtn) {
+    notificationBtn.addEventListener("click", async () => {
+      if (!A) return;
+      const current = A.getNotificationPermission();
+      if (current === "denied") {
+        showToast("As notificações estão bloqueadas. No Android, abra as configurações do site no navegador e permita Notificações.");
+        return;
+      }
+      if (current === "unsupported") {
+        showToast("Este navegador não oferece notificações nativas. Instale/abra o painel no Chrome ou use o app ntfy para alertas com a tela bloqueada.");
+        return;
+      }
+      const permission = await A.requestNotificationPermission();
+      updateNotificationButtonUi();
+      if (permission === "granted") {
+        showToast("Permissão ativada! Este celular poderá exibir avisos quando o painel detectar novos pedidos.");
+      } else {
+        showToast("Permissão não concedida. Você pode ativá-la nas configurações do navegador.");
+      }
+    });
   }
   document.getElementById("closeAlertSettingsBtn")?.addEventListener("click", () => {
     document.getElementById("alertSettingsModal")?.classList.add("hidden");
