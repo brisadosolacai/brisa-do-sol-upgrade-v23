@@ -1034,7 +1034,7 @@ grant execute on function public.brisa_admin_save_alert_config(text, text, text,
 revoke execute on function public.brisa_admin_test_alert(text, text, integer) from public, anon;
 grant execute on function public.brisa_admin_test_alert(text, text, integer) to authenticated;
  then
-    return jsonb_build_object('ok', false, 'error', 'Use um PIN numérico de 4 a 12 dígitos.');
+    return jsonb_build_object('ok', false, 'error', 'Use um PIN numérico de 6 a 12 dígitos.');
   end if;
 
   update public.store_settings
