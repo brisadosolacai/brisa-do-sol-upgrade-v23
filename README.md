@@ -47,13 +47,16 @@ Aplicativo web completo (**SPA + PWA instalável no celular**) para pedidos de d
 
 Os scripts SQL completos estão na pasta `supabase/`:
 
-1. **`supabase/schema.sql`** — script consolidado completo (cria tabelas `accounts`, `orders`, `store_settings`, `supply_expenses`, `supply_catalog_costs`, RLS, RPCs e alertas Telegram/ntfy em um único passo).
-2. **`supabase/finance_upgrade.sql`** — atualização incremental apenas da parte financeira (para bancos já existentes).
-3. **`supabase/security_hardening.sql`** — fixa `search_path` vazio nas funções privilegiadas já instaladas (recomendado para bancos existentes).
-4. **`supabase/alerts_upgrade.sql`** — atualização incremental apenas dos alertas server-side Telegram Bot + ntfy via `pg_net` (para bancos já existentes).
-5. **`supabase/pin_only_access.sql`** — habilita o fluxo sem SMS, cadastro de clientes por WhatsApp e acesso do lojista por PIN. Execute por último. Não é necessário ativar Phone Auth nem contratar provedor de SMS.
+1. **`supabase/schema.sql`** — estrutura inicial, tabelas, RPCs e políticas.
+2. **`supabase/finance_upgrade.sql`** — atualização financeira para bancos existentes (se ainda não tiver as tabelas financeiras).
+3. **`supabase/security_hardening.sql`** — corrige o `search_path` das funções privilegiadas em bancos existentes.
+4. **`supabase/alerts_upgrade.sql`** — instala/atualiza alertas Telegram e ntfy; executar se usar esse módulo.
+5. **`supabase/pin_only_access.sql`** — mantém o cadastro simplificado por WhatsApp, sem SMS, e define o PIN inicial `142230` quando o banco ainda usa o padrão antigo `1234`.
+6. **`supabase/admin_pin_sessions.sql`** — executar **por último**. Migra o PIN atual para hash bcrypt, cria sessões temporárias de 8 horas, limita tentativas de login e substitui as RPCs administrativas para aceitar token de sessão em vez de reenviar o PIN em cada operação. Não apaga clientes, pedidos, despesas ou custos.
 
-A conexão pública com o Supabase fica configurada em **`js/cloud-config.js`**.
+**Não execute `supabase/auth_foundation.sql` neste fluxo:** ele pertence à alternativa com autenticação OTP, que foi deixada de fora. Não é necessário ativar Phone Auth nem contratar provedor de SMS.
+
+A conexão pública com o Supabase fica configurada em **`js/cloud-config.js`**. Nunca coloque a chave `service_role` ou uma chave secreta nesse arquivo.
 
 ---
 
@@ -83,7 +86,11 @@ A conexão pública com o Supabase fica configurada em **`js/cloud-config.js`**.
 
 ### Atenção antes de publicar
 
-O fluxo simplificado permite cadastro e consulta de clientes pelo WhatsApp, sem comprovação de posse do número. O PIN do painel é compartilhado e validado pelas RPCs; altere o padrão `142230` no primeiro acesso e proteja o acesso ao painel. Como não há OTP, qualquer pessoa que conheça o telefone de um cliente poderá acessar os dados e pedidos associados a ele. A chave `anon`/publishable do Supabase é própria para uso no cliente, mas a segurança depende das políticas RLS; nunca coloque `service_role` no frontend.
+O cadastro de clientes continua sem SMS/OTP, conforme o fluxo definido: nome, WhatsApp e endereço. Isso significa que o número não comprova a titularidade; qualquer pessoa que conheça um telefone poderá consultar os dados e pedidos vinculados a ele. Essa limitação é intencional no fluxo simplificado e não deve ser confundida com autenticação forte.
+
+No painel em nuvem, depois de aplicar `supabase/admin_pin_sessions.sql`, o PIN não é mais enviado em cada chamada: ele é validado no login, armazenado como hash bcrypt e trocado por um token temporário revogável. O PIN inicial é `142230`; altere-o no primeiro acesso. O bloqueio por tentativas é por IP (cinco falhas em 15 minutos). A chave `anon`/publishable é pública por definição, mas nunca coloque `service_role` ou uma chave secreta no frontend.
+
+**Atenção:** o SQL de sessões ainda precisa ser aplicado e testado no projeto Supabase de homologação antes de usar a nova branch em produção. Não execute scripts no banco que já contém os dados reais sem antes confirmar que é o projeto secundário de testes e fazer backup.
 
 ## Notificações de novos pedidos no celular
 
