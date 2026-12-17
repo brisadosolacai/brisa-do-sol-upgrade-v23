@@ -1980,6 +1980,13 @@
         e.preventDefault();
         const err = document.getElementById("inlineAuthErr");
         err.classList.add("hidden");
+        if (S.getBackendMode() === "supabase") {
+          document.getElementById("regName").value = document.getElementById("irName").value;
+          document.getElementById("regPhone").value = document.getElementById("irPhone").value;
+          document.getElementById("regAddress").value = document.getElementById("irAddress").value;
+          openAuthModal("register");
+          return;
+        }
         try {
           const res = await S.registerOrUpdateAccount({
             name: document.getElementById("irName").value,
@@ -1998,6 +2005,11 @@
         e.preventDefault();
         const err = document.getElementById("inlineAuthErr");
         err.classList.add("hidden");
+        if (S.getBackendMode() === "supabase") {
+          document.getElementById("loginPhone").value = document.getElementById("ilPhone").value;
+          openAuthModal("login");
+          return;
+        }
         try {
           const res = await S.loginByPhone(document.getElementById("ilPhone").value);
           showToast(`Olá, ${S.firstName(res.account.name)}! Pedidos carregados.`);
