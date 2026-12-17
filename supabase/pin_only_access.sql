@@ -1,5 +1,6 @@
 -- Brisa do Sol — fluxo sem SMS: clientes por WhatsApp e lojista por PIN
--- Execute DEPOIS de schema.sql e dos upgrades financeiros/alertas aplicáveis. Se auth_foundation.sql já foi usado, execute este script depois dele.
+-- Execute DEPOIS de schema.sql e dos upgrades financeiros/alertas aplicáveis.
+-- Não execute auth_foundation.sql neste fluxo. Execute admin_pin_sessions.sql por último.
 -- Não remove contas, pedidos ou dados financeiros.
 begin;
 
@@ -30,7 +31,7 @@ update public.store_settings
    set admin_pin = '142230', updated_at = now()
  where id = 1 and admin_pin = '1234';
 
--- PIN numérico de 4 a 12 dígitos, alterável pelo próprio lojista.
+-- PIN numérico de 6 a 12 dígitos, alterável pelo próprio lojista.
 create or replace function public.brisa_admin_change_pin(p_current_pin text, p_new_pin text)
 returns jsonb
 language plpgsql
@@ -50,8 +51,8 @@ begin
     return jsonb_build_object('ok', false, 'error', 'PIN atual incorreto.');
   end if;
 
-  if v_next !~ '^[0-9]{4,12}$' then
-    return jsonb_build_object('ok', false, 'error', 'Use um PIN numérico de 4 a 12 dígitos.');
+  if v_next !~ '^[0-9]{6,12}$' then
+    return jsonb_build_object('ok', false, 'error', 'Use um PIN numérico de 6 a 12 dígitos.');
   end if;
 
   update public.store_settings
