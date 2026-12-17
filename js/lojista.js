@@ -217,7 +217,12 @@
   }
 
   function getLocalPin() {
-    return localStorage.getItem(LOCAL_PIN_KEY) || "142230";
+    const saved = localStorage.getItem(LOCAL_PIN_KEY);
+    if (saved === "1234") {
+      localStorage.setItem(LOCAL_PIN_KEY, "142230");
+      return "142230";
+    }
+    return saved || "142230";
   }
 
   function readLocalDb() {
