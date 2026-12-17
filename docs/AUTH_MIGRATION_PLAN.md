@@ -2,7 +2,7 @@
 
 ## Estado desta etapa
 
-A fundação aditiva em `supabase/auth_foundation.sql` agora inclui:
+A migração de autenticação em `supabase/auth_foundation.sql` agora inclui:
 
 - `accounts.auth_user_id` vincula uma conta antiga ao usuário autenticado sem alterar telefone, endereço, favoritos ou pedidos.
 - `store_admins` define identidades e papéis de lojista (`owner`, `manager`, `operator`).
@@ -12,7 +12,7 @@ A fundação aditiva em `supabase/auth_foundation.sql` agora inclui:
 - O frontend do cliente passou a solicitar OTP por SMS, confirmar o código, persistir/renovar a sessão Supabase e chamar as novas RPCs autenticadas para conta, pedidos e favoritos.
 - O painel do lojista no modo Supabase também passou a exigir OTP e a validar o usuário em `store_admins`. As RPCs de pedidos, financeiro e alertas verificam o papel do administrador.
 - A tela de conta direciona o cadastro e o login em nuvem para o mesmo fluxo de verificação por SMS. Os modos local e offline mantêm o comportamento anterior.
-- Nenhuma RPC antiga foi revogada nesta etapa. O frontend do cliente já usa as novas RPCs quando o backend Supabase está configurado; o painel do lojista e as operações administrativas/financeiras/alertas ainda dependem do fluxo legado.
+- As RPCs antigas não são usadas pelo novo fluxo do cliente; a migração revoga suas permissões públicas quando aplicada.
 
 ## Importante: o novo login exige migração do banco e configuração SMS
 
