@@ -36,3 +36,27 @@ where n.nspname = 'public'
   and p.prosecdef
   and p.proname like 'brisa_%'
 order by p.proname;
+
+
+-- Atualiza também a regra de força do PIN em bancos já existentes.
+create or replace function public.brisa_admin_change_pin(p_current_pin text, p_new_pin text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_pin text;
+  v_next text := btrim(coalesce(p_new_pin, ''));
+begin
+  select admin_pin into v_pin from public.store_settings where id = 1;
+  if coalesce(p_current_pin, '') <> coalesce(v_pin, '1234') then
+    return jsonb_build_object('ok', false, 'error', 'PIN atual incorreto.');
+  end if;
+  if char_length(v_next) < 8 or char_length(v_next) > 64 then
+    return jsonb_build_object('ok', false, 'error', 'Use entre 8 e 64 caracteres para o novo PIN.');
+  end if;
+  update public.store_settings set admin_pin = v_next, updated_at = now() where id = 1;
+  return jsonb_build_object('ok', true);
+end;
+$$;
