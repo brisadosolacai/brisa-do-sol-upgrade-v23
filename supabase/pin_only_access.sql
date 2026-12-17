@@ -1,5 +1,5 @@
 -- Brisa do Sol — fluxo sem SMS: clientes por WhatsApp e lojista por PIN
--- Execute DEPOIS de schema.sql, finance_upgrade.sql, alerts_upgrade.sql e auth_foundation.sql.
+-- Execute DEPOIS de schema.sql e dos upgrades financeiros/alertas aplicáveis. Se auth_foundation.sql já foi usado, execute este script depois dele.
 -- Não remove contas, pedidos ou dados financeiros.
 begin;
 
