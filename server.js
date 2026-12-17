@@ -29,7 +29,7 @@ function verifyAdminPin(db, candidate) {
     const actual = crypto.scryptSync(String(candidate), db.adminPinHash.salt, 64).toString("hex");
     return safeEqual(actual, db.adminPinHash.hash);
   }
-  if (!safeEqual(candidate, db.adminPin || "1234")) return false;
+  if (!safeEqual(candidate, db.adminPin || "142230")) return false;
   db.adminPinHash = hashPin(candidate);
   delete db.adminPin;
   writeDb(db);
@@ -75,7 +75,7 @@ function ensureDb() {
     fs.writeFileSync(
       DB_PATH,
       JSON.stringify(
-        { nextOrderSeq: 1001, adminPin: "1234", adminPinHash: null, accounts: {}, orders: [], expenses: [], supplyCosts: {} },
+        { nextOrderSeq: 1001, adminPin: "142230", adminPinHash: null, accounts: {}, orders: [], expenses: [], supplyCosts: {} },
         null,
         2
       ),
@@ -98,7 +98,7 @@ function readDb() {
       supplyCosts: parsed.supplyCosts && typeof parsed.supplyCosts === "object" ? parsed.supplyCosts : {}
     };
   } catch {
-    return { nextOrderSeq: 1001, adminPin: "1234", accounts: {}, orders: [], expenses: [], supplyCosts: {} };
+    return { nextOrderSeq: 1001, adminPin: "142230", accounts: {}, orders: [], expenses: [], supplyCosts: {} };
   }
 }
 
@@ -341,8 +341,8 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 401, { error: "PIN atual incorreto." });
       }
       const nextPin = String(body.newPin || "").trim();
-      if (nextPin.length < 8 || nextPin.length > 64) {
-        return sendJson(res, 400, { error: "Use uma senha/PIN com pelo menos 8 caracteres (até 64)." });
+      if (!/^\\d{4,12}$/.test(nextPin)) {
+        return sendJson(res, 400, { error: "Use um PIN numérico de 4 a 12 dígitos." });
       }
       db.adminPinHash = hashPin(nextPin);
       delete db.adminPin;
