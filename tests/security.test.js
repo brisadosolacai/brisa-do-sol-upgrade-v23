@@ -6,6 +6,7 @@ const adminSql = fs.readFileSync("supabase/admin_pin_sessions.sql", "utf8");
 const alertSql = fs.readFileSync("supabase/alerts_upgrade.sql", "utf8");
 const merchantJs = fs.readFileSync("js/lojista.js", "utf8");
 const pinOnlySql = fs.readFileSync("supabase/pin_only_access.sql", "utf8");
+const schemaSql = fs.readFileSync("supabase/schema.sql", "utf8");
 
 test("cloud merchant PIN is migrated to bcrypt hash and plaintext is cleared", () => {
   assert.match(adminSql, /admin_pin_hash/);
@@ -52,4 +53,12 @@ test("customer flow remains phone/WhatsApp only without SMS OTP", () => {
   assert.match(pinOnlySql, /sem SMS/i);
   assert.match(pinOnlySql, /brisa_get_account/);
   assert.doesNotMatch(pinOnlySql, /signInWithOtp|verifyOtp/);
+});
+
+test("consolidated schema contains one finance and one alerts module", () => {
+  assert.equal(schemaSql.split("-- Módulo Financeiro:").length - 1, 1);
+  assert.equal(schemaSql.split("-- Brisa do Sol Açaí — Alertas Instantâneos").length - 1, 1);
+  assert.equal(schemaSql.split("create or replace function public.brisa_admin_get_alert_config").length - 1, 1);
+  assert.match(schemaSql, /brisa_admin_get_alert_config\(p_token text\)/);
+  assert.doesNotMatch(schemaSql, /if v_next !~ '\^\[0-9\]\{6,12\}\s*\n\s*update public\.store_settings/);
 });
