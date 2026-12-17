@@ -177,6 +177,26 @@ window.BRISA_STORAGE = (function () {
     return { ...data, isExisting: Boolean(registration?.isExisting) };
   }
 
+  async function completeAdminPhoneOtp(phone, code) {
+    const cleanPhone = normalizePhone(phone);
+    const cleanCode = String(code || "").replace(/\D/g, "");
+    if (cleanPhone.length < 10) throw new Error("Telefone inválido.");
+    if (cleanCode.length < 4 || cleanCode.length > 8) throw new Error("Digite o código recebido por SMS.");
+    const session = await supabaseAuthRequest("/auth/v1/verify", {
+      phone: `+55${cleanPhone}`, token: cleanCode, type: "sms"
+    });
+    if (!session.access_token || !session.refresh_token) {
+      throw new Error("O Supabase não retornou uma sessão válida após confirmar o SMS.");
+    }
+    saveAuthSession(session);
+    const authorized = await callCloudRpc("brisa_is_store_admin", {});
+    if (authorized !== true) {
+      clearAuthSession();
+      throw new Error("Este telefone não está autorizado como administrador da loja.");
+    }
+    return { authorized: true };
+  }
+
   async function callCloudRpc(fnName, params = {}) {
     const cfg = getCloudConfig();
     if (!cfg) throw new Error("Nuvem Supabase não configurada.");
@@ -999,6 +1019,7 @@ window.BRISA_STORAGE = (function () {
     callCloudRpc,
     startPhoneOtp,
     completePhoneOtp,
+    completeAdminPhoneOtp,
     hasSupabaseSession: () => Boolean(readAuthSession()?.access_token),
     broadcastOrderSync,
     onOrderSyncSignal,
