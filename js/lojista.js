@@ -419,7 +419,7 @@
       }
       const mergedCosts = { ...(check.supplyCosts || {}), ...(state.supplyCosts || {}) };
       if (Object.keys(mergedCosts).length) {
-        await S.callCloudRpc("brisa_admin_save_supply_costs", { p_pin: state.pin, p_costs: mergedCosts });
+        await S.callCloudRpc("brisa_admin_save_supply_costs", { p_token: state.adminToken, p_costs: mergedCosts });
       }
       await loadFinanceData(state.pin);
       showToast("Despesas e custos sincronizados na nuvem Supabase!");
@@ -3596,8 +3596,8 @@
     const cur = document.getElementById("currentPinInput").value.trim();
     const next = document.getElementById("newPinInput").value.trim();
 
-    if (!/^\d{4,12}$/.test(next)) {
-      errEl.textContent = "Use um PIN numérico de 4 a 12 dígitos.";
+    if (!/^\d{6,12}$/.test(next)) {
+      errEl.textContent = "Use um PIN numérico de 6 a 12 dígitos.";
       errEl.classList.remove("hidden");
       return;
     }
