@@ -6,7 +6,7 @@ begin;
 -- O schema legado consulta esta função mesmo no fluxo PIN-only.
 -- Se auth_foundation.sql já foi aplicado, preserva a validação existente.
 -- Em instalações novas, cria um fallback que não autoriza usuários por JWT.
-do $
+do $$
 begin
   if to_regprocedure('public.brisa_is_store_admin()') is null then
     execute $fn$
@@ -20,7 +20,7 @@ begin
     $fn$;
   end if;
 end;
-$;
+$$;
 
 -- PIN inicial novo. Só substitui o antigo padrão 1234; PINs já personalizados são preservados.
 alter table public.store_settings
