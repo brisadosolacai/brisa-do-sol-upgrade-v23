@@ -200,7 +200,11 @@ begin
 end;
 $$;
 
-grant execute on function public.brisa_admin_get_finance(text) to anon, authenticated;
-grant execute on function public.brisa_admin_save_expense(text, jsonb) to anon, authenticated;
-grant execute on function public.brisa_admin_delete_expense(text, text) to anon, authenticated;
-grant execute on function public.brisa_admin_save_supply_costs(text, jsonb) to anon, authenticated;
+revoke execute on function public.brisa_admin_get_finance(text) from public, anon;
+grant execute on function public.brisa_admin_get_finance(text) to authenticated;
+revoke execute on function public.brisa_admin_save_expense(text, jsonb) from public, anon;
+grant execute on function public.brisa_admin_save_expense(text, jsonb) to authenticated;
+revoke execute on function public.brisa_admin_delete_expense(text, text) from public, anon;
+grant execute on function public.brisa_admin_delete_expense(text, text) to authenticated;
+revoke execute on function public.brisa_admin_save_supply_costs(text, jsonb) from public, anon;
+grant execute on function public.brisa_admin_save_supply_costs(text, jsonb) to authenticated;
