@@ -353,4 +353,38 @@ grant execute on function public.brisa_update_my_favorites(jsonb) to authenticat
 grant execute on function public.brisa_create_my_order(text, text, text, text, text, text, text, text, boolean, jsonb, numeric) to authenticated;
 grant execute on function public.brisa_customer_mark_my_received(text) to authenticated;
 
+
+-- ============================================================================
+-- Corte de permissões: bloquear RPCs antigas por telefone/PIN público.
+-- Execute após schema.sql e os módulos financeiro/alertas.
+-- ============================================================================
+revoke execute on function public.brisa_register_account(text, text, text, text, text, jsonb) from public, anon, authenticated;
+revoke execute on function public.brisa_get_account(text) from public, anon, authenticated;
+revoke execute on function public.brisa_update_favorites(text, jsonb) from public, anon, authenticated;
+revoke execute on function public.brisa_create_order(text, text, text, text, text, text, text, text, text, boolean, jsonb, numeric) from public, anon, authenticated;
+revoke execute on function public.brisa_customer_mark_received(text, text) from public, anon, authenticated;
+
+revoke execute on function public.brisa_admin_change_pin(text, text) from public, anon, authenticated;
+revoke execute on function public.brisa_admin_overview(text) from public, anon;
+revoke execute on function public.brisa_admin_update_order_status(text, text, text) from public, anon;
+revoke execute on function public.brisa_admin_delete_order(text, text) from public, anon;
+revoke execute on function public.brisa_admin_get_finance(text) from public, anon;
+revoke execute on function public.brisa_admin_save_expense(text, jsonb) from public, anon;
+revoke execute on function public.brisa_admin_delete_expense(text, text) from public, anon;
+revoke execute on function public.brisa_admin_save_supply_costs(text, jsonb) from public, anon;
+revoke execute on function public.brisa_admin_get_alert_config(text) from public, anon;
+revoke execute on function public.brisa_admin_save_alert_config(text, text, text, text, text) from public, anon;
+revoke execute on function public.brisa_admin_test_alert(text, text, integer) from public, anon;
+
+grant execute on function public.brisa_admin_overview(text) to authenticated;
+grant execute on function public.brisa_admin_update_order_status(text, text, text) to authenticated;
+grant execute on function public.brisa_admin_delete_order(text, text) to authenticated;
+grant execute on function public.brisa_admin_get_finance(text) to authenticated;
+grant execute on function public.brisa_admin_save_expense(text, jsonb) to authenticated;
+grant execute on function public.brisa_admin_delete_expense(text, text) to authenticated;
+grant execute on function public.brisa_admin_save_supply_costs(text, jsonb) to authenticated;
+grant execute on function public.brisa_admin_get_alert_config(text) to authenticated;
+grant execute on function public.brisa_admin_save_alert_config(text, text, text, text, text) to authenticated;
+grant execute on function public.brisa_admin_test_alert(text, text, integer) to authenticated;
+
 commit;
