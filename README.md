@@ -35,7 +35,7 @@ Aplicativo web completo (**SPA + PWA instalável no celular**) para pedidos de d
 - **Carrinho com Pix copiável** (`(84) 99452-7534`) e envio formatado para o WhatsApp da loja.
 
 ### Painel do Lojista (`lojista.html`)
-- **Acesso protegido por PIN** (PIN inicial: `1234`, alterável pelo botão **🔑 PIN**).
+- **Acesso protegido por PIN** (PIN inicial: `142230`, alterável pelo botão **🔑 PIN**).
 - **Gestão de pedidos em tempo real** com atualização de status e botão **Avisar no WhatsApp Business**.
 - **Alertas chamativos de novo pedido** no celular (sirene, vibração, tela piscante e push com tela bloqueada via **Telegram Bot** e **ntfy**).
 - **Relatórios de vendas** (Diário, Semanal e Mensal) com exportação CSV.
@@ -82,7 +82,7 @@ A conexão pública com o Supabase fica configurada em **`js/cloud-config.js`**.
 
 ### Atenção antes de publicar
 
-O painel em modo Supabase ainda usa PIN compartilhado em RPCs públicas e precisa migrar para autenticação administrativa com identidade e papel verificados no servidor. O fluxo de clientes no Supabase ainda identifica contas pelo telefone, sem comprovação de posse; não considere isso autenticação segura para histórico/endereço. Antes de usar com dados reais, implemente Supabase Auth por OTP, vincule contas a `auth.uid()`, aplique RLS por usuário e migre o painel para papel administrativo. No modo local, o PIN inicial continua sendo `1234` até ser alterado pelo lojista. A chave `anon`/publishable do Supabase é própria para uso no cliente, mas a segurança depende das políticas RLS; nunca coloque `service_role` no frontend.
+O fluxo simplificado permite cadastro e consulta de clientes pelo WhatsApp, sem comprovação de posse do número. O PIN do painel é compartilhado e validado pelas RPCs; use um PIN exclusivo, altere o padrão `142230` no primeiro acesso e proteja o acesso ao painel. Como não há OTP, qualquer pessoa que conheça o telefone de um cliente poderá acessar os dados e pedidos associados a ele. A chave `anon`/publishable do Supabase é própria para uso no cliente, mas a segurança depende das políticas RLS; nunca coloque `service_role` no frontend.
 
 ## Notificações de novos pedidos no celular
 
