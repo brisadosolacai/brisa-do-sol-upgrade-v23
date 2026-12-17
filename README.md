@@ -2,7 +2,7 @@
 
 > **Seu açaí, do seu jeito!**
 
-Aplicativo web completo (**SPA + PWA instalável no celular**) para pedidos de delivery e retirada, com **conta rápida por nome e telefone**, **histórico de pedidos**, **Painel do Lojista completo** e sincronização em tempo real com **banco em nuvem gratuito (Supabase)** — pronto para hospedar gratuitamente no **GitHub Pages**.
+Aplicativo web completo (**SPA + PWA instalável no celular**) para pedidos de delivery e retirada, com **conta rápida por nome e WhatsApp, sem SMS**, **histórico de pedidos**, **Painel do Lojista completo** e sincronização em tempo real com **banco em nuvem gratuito (Supabase)** — pronto para hospedar gratuitamente no **GitHub Pages**.
 
 ---
 
@@ -31,7 +31,7 @@ Aplicativo web completo (**SPA + PWA instalável no celular**) para pedidos de d
 - **Linha Premium — Copo Trufado 400 ml** (Ferrero Rocher, Supremo Maracujá, Leitinho Gold, Delícia de Abacaxi e Tentação de Pistache).
 - **Milk-Shake 400 ml** no copo com tampa bolha + Chantilly.
 - **Botão "Baixar App" (PWA):** instalação nativa no Android (Chrome) com ícones `192×192` e `512×512`, e guia rápido para iPhone (Safari) e PC.
-- **Conta rápida (Nome + Telefone):** salva endereço padrão, favoritos e histórico de pedidos com repetição em 1 clique.
+- **Conta rápida (Nome + WhatsApp):** cadastro e login sem código SMS; salva endereço padrão, favoritos e histórico de pedidos com repetição em 1 clique.
 - **Carrinho com Pix copiável** (`(84) 99452-7534`) e envio formatado para o WhatsApp da loja.
 
 ### Painel do Lojista (`lojista.html`)
@@ -50,7 +50,7 @@ Os scripts SQL completos estão na pasta `supabase/`:
 1. **`supabase/schema.sql`** — script consolidado completo (cria tabelas `accounts`, `orders`, `store_settings`, `supply_expenses`, `supply_catalog_costs`, RLS, RPCs e alertas Telegram/ntfy em um único passo).
 2. **`supabase/finance_upgrade.sql`** — atualização incremental apenas da parte financeira (para bancos já existentes).
 3. **`supabase/security_hardening.sql`** — fixa `search_path` vazio nas funções privilegiadas já instaladas (recomendado para bancos existentes).
-4. **`supabase/alerts_upgrade.sql`** — atualização incremental apenas dos alertas server-side Telegram Bot + ntfy via `pg_net` (para bancos já existentes).
+4. **`supabase/alerts_upgrade.sql`** — atualização incremental apenas dos alertas server-side Telegram Bot + ntfy via `pg_net` (para bancos já existentes).\n5. **`supabase/customer_phone_only_access.sql`** — aplicar por último, depois de `auth_foundation.sql`, para habilitar cadastro/login de clientes pelo WhatsApp sem OTP/SMS.
 
 A conexão pública com o Supabase fica configurada em **`js/cloud-config.js`**.
 
@@ -82,4 +82,4 @@ A conexão pública com o Supabase fica configurada em **`js/cloud-config.js`**.
 
 ### Atenção antes de publicar
 
-O painel em modo Supabase ainda usa PIN compartilhado em RPCs públicas e precisa migrar para autenticação administrativa com identidade e papel verificados no servidor. O fluxo de clientes no Supabase ainda identifica contas pelo telefone, sem comprovação de posse; não considere isso autenticação segura para histórico/endereço. Antes de usar com dados reais, implemente Supabase Auth por OTP, vincule contas a `auth.uid()`, aplique RLS por usuário e migre o painel para papel administrativo. No modo local, o PIN inicial continua sendo `1234` até ser alterado pelo lojista. A chave `anon`/publishable do Supabase é própria para uso no cliente, mas a segurança depende das políticas RLS; nunca coloque `service_role` no frontend.
+O painel em modo Supabase ainda usa PIN compartilhado em RPCs públicas e precisa migrar para autenticação administrativa com identidade e papel verificados no servidor. O acesso do cliente foi simplificado para usar somente o número de WhatsApp, sem OTP/SMS, conforme decisão do produto. **Isso não comprova que a pessoa controla o número:** quem souber o telefone poderá acessar a conta e o histórico associado. Não armazene dados sensíveis nesse fluxo. Para autenticação forte no futuro, será necessário um segundo fator ou credencial adicional. No modo local, o PIN inicial continua sendo `1234` até ser alterado pelo lojista. A chave `anon`/publishable do Supabase é própria para uso no cliente, mas a segurança depende das políticas RLS; nunca coloque `service_role` no frontend.
