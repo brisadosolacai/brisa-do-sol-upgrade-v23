@@ -51,7 +51,8 @@ Os scripts SQL completos estão na pasta `supabase/`:
 2. **`supabase/finance_upgrade.sql`** — atualização incremental apenas da parte financeira (para bancos já existentes).
 3. **`supabase/security_hardening.sql`** — fixa `search_path` vazio nas funções privilegiadas já instaladas (recomendado para bancos existentes).
 4. **`supabase/alerts_upgrade.sql`** — atualização incremental apenas dos alertas server-side Telegram Bot + ntfy via `pg_net` (para bancos já existentes).
-5. **`supabase/pin_only_access.sql`** — habilita o fluxo sem SMS, cadastro de clientes por WhatsApp e acesso do lojista por PIN. Execute por último, após os demais scripts.
+5. **`supabase/auth_foundation.sql`** — cria as funções auxiliares de autorização usadas pelo banco (não exige que o app use SMS).
+6. **`supabase/pin_only_access.sql`** — habilita o fluxo sem SMS, cadastro de clientes por WhatsApp e acesso do lojista por PIN. Execute por último.
 
 A conexão pública com o Supabase fica configurada em **`js/cloud-config.js`**.
 
