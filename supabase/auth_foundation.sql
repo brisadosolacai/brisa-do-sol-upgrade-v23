@@ -54,8 +54,8 @@ set search_path = ''
 as $$
 declare
   v_uid uuid := auth.uid();
-  v_jwt_phone text := regexp_replace(coalesce(auth.jwt() ->> 'phone', ''), '\\D', '', 'g');
-  v_phone text := left(regexp_replace(coalesce(p_phone, ''), '\\D', '', 'g'), 11);
+  v_jwt_phone text := regexp_replace(coalesce(auth.jwt() ->> 'phone', ''), '\D', '', 'g');
+  v_phone text := left(regexp_replace(coalesce(p_phone, ''), '\D', '', 'g'), 11);
   v_acc public.accounts;
   v_orders jsonb;
 begin
