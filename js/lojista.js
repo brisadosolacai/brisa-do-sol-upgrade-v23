@@ -1917,8 +1917,11 @@
     const adminPhoneInput = document.getElementById("adminPhoneInput");
     if (adminPhoneInput) {
       adminPhoneInput.addEventListener("input", () => {
+        const rawDigits = String(adminPhoneInput.value || "").replace(/\D/g, "");
+        const isTypingCountryCode = (rawDigits.startsWith("55") && rawDigits.length < 12) ||
+          (rawDigits.startsWith("0055") && rawDigits.length < 14);
         const digits = S.normalizePhone(adminPhoneInput.value);
-        adminPhoneInput.value = S.formatPhone(digits);
+        if (!isTypingCountryCode) adminPhoneInput.value = digits.length >= 10 ? S.formatPhone(digits) : adminPhoneInput.value;
         if (adminOtpPending && adminOtpPending.phone !== digits) {
           adminOtpPending = null;
           document.getElementById("adminOtpGroup")?.classList.add("hidden");
