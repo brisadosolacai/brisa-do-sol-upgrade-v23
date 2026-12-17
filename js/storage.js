@@ -136,47 +136,6 @@ window.BRISA_STORAGE = (function () {
     return { sent: true };
   }
 
-  async function completePhoneOtp(phone, code, profile) {
-    const cleanPhone = normalizePhone(phone);
-    const cleanCode = String(code || "").replace(/\D/g, "");
-    if (cleanPhone.length < 10) throw new Error("Telefone inválido.");
-    if (cleanCode.length < 4 || cleanCode.length > 8) throw new Error("Digite o código recebido por SMS.");
-
-    const session = await supabaseAuthRequest("/auth/v1/verify", {
-      phone: `+55${cleanPhone}`,
-      token: cleanCode,
-      type: "sms"
-    });
-    if (!session.access_token || !session.refresh_token) {
-      throw new Error("O Supabase não retornou uma sessão válida após confirmar o SMS.");
-    }
-    saveAuthSession(session);
-
-    let registration = null;
-    if (profile) {
-      registration = await callCloudRpc("brisa_register_my_account", {
-        p_name: String(profile.name || "").trim(),
-        p_address: String(profile.address || "").trim(),
-        p_neighborhood: String(profile.neighborhood || "").trim(),
-        p_reference: String(profile.reference || "").trim(),
-        p_favorites: getGuestFavorites().length ? getGuestFavorites() : null
-      });
-    } else {
-      await callCloudRpc("brisa_claim_customer_account", { p_phone: cleanPhone });
-    }
-
-    const data = await callCloudRpc("brisa_get_my_account", {});
-    if (!data?.found || !data.account) {
-      throw new Error("Não encontramos uma conta vinculada a este telefone. Use Criar Conta para concluir o cadastro.");
-    }
-    state.currentAccount = data.account;
-    state.orders = Array.isArray(data.orders) ? data.orders : [];
-    localStorage.setItem(SESSION_KEY, cleanPhone);
-    cacheAccountLocally(data.account, data.orders || []);
-    notify("brisa:auth-changed");
-    return { ...data, isExisting: Boolean(registration?.isExisting) };
-  }
-
   async function completeAdminPhoneOtp(phone, code) {
     const cleanPhone = normalizePhone(phone);
     const cleanCode = String(code || "").replace(/\D/g, "");
