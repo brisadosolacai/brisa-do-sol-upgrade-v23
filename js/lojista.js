@@ -441,7 +441,7 @@
       state.accounts = Array.isArray(data.accounts) ? data.accounts : [];
       sessionStorage.setItem(SESSION_PIN_KEY, pin);
     } else if (mode === "local-server") {
-      if (pin) {
+      if (pin && !state.adminToken) {
         const loginRes = await fetch("/api/admin/login", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
